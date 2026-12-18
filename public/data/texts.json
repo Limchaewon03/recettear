@@ -1,0 +1,19 @@
+{
+  "planning": {
+    "title": "제품 기획 · R&D & 브랜드 광고",
+    "lockedNotice": "상세 데이터 잠김 (추정치)",
+    "lockedTooltip": "시장 분석 탭에서 시장조사(3,000만 원)를 진행하거나 경쟁사 지분을 5% 이상 보유하면 정확한 수치가 공개됩니다.",
+    "insufficientFundsTooltip": "법인 자금이 부족하여 실행할 수 없습니다.",
+    "rdTitle": "R&D 품질 연구",
+    "rdIcon": "/images/characters/연구원_프로필.png",
+    "rdFallbackEmoji": "🧪",
+    "brandTitle": "브랜드 광고 캠페인",
+    "brandIcon": "/images/characters/루세트_광고.png",
+    "brandFallbackEmoji": "📣",
+    "industryStyles": {
+      "apparel": { "accent": "#E91E63", "emoji": "👗", "label": "패션 · 의류" },
+      "electronics": { "accent": "#3182F6", "emoji": "📱", "label": "전자기기 · IT" },
+      "food": { "accent": "#10B981", "emoji": "🍽️", "label": "프리미엄 식품" }
+    }
+  }
+}

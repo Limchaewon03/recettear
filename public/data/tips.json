@@ -1,0 +1,38 @@
+[
+  {
+    "id": "tip_no_biz",
+    "condition": "no_business",
+    "text": "아직 사업부가 없네? [② 사업] 탭에서 첫 사업부부터 설립해 봐~",
+    "cooldownMonths": 3
+  },
+  {
+    "id": "tip_low_cash",
+    "condition": "low_cash",
+    "text": "법인 현금이 5억 원 미만이야! 직원을 줄이거나 가격을 올려서 현금을 확보해!",
+    "cooldownMonths": 3
+  },
+  {
+    "id": "tip_no_stock",
+    "condition": "no_stock",
+    "text": "주식도 한 번 해봐~ 흥하든 망하든 내 수수료는 확실히 챙기니까 후후.",
+    "cooldownMonths": 6
+  },
+  {
+    "id": "tip_high_stress",
+    "condition": "high_stress",
+    "text": "스트레스가 80%를 넘었어! 이 상태론 방해꾼 대응 성공률이 15%나 떨어진다고~",
+    "cooldownMonths": 4
+  },
+  {
+    "id": "tip_ipo_ready",
+    "condition": "ipo_ready",
+    "text": "사업부가 굴러가고 있으니 [③ 주식] 탭에서 자사주 상장(IPO)으로 30억 원을 땡겨봐!",
+    "cooldownMonths": 6
+  },
+  {
+    "id": "tip_default",
+    "condition": "default",
+    "text": "사업 확장과 주식 투자, 대기업 M&A로 50년 만기 목표를 향해 자산을 불려봐!",
+    "cooldownMonths": 6
+  }
+]

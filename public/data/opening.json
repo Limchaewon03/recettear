@@ -1,0 +1,89 @@
+{
+  "full": [
+    {
+      "id": "op_01",
+      "speaker": "나레이션",
+      "portrait": "/images/characters/루세트_행복.png",
+      "background": "/images/backgrounds/허름한 방.png",
+      "fallbackBg": "linear-gradient(180deg, #1e293b 0%, #0f172a 100%)",
+      "effect": "fade",
+      "text": "25살 대학 졸업생 루세트. 학자금 대출이 5,000만 원이나 남았지만, 구독자 214명 게임 방송에 쓸 공짜 게임을 얻어 오늘은 운수 좋은 날이라 믿고 있었다."
+    },
+    {
+      "id": "op_02",
+      "speaker": "티어",
+      "portrait": "/images/characters/티어.png",
+      "background": "/images/backgrounds/허름한 방.png",
+      "fallbackBg": "linear-gradient(180deg, #2b1f4a 0%, #111827 100%)",
+      "effect": "flash",
+      "text": "저기요! 요정캐피탈의 '티어'라고 해요. 마침 잘 만났네요, 무료 재무상담 한번 받아보실래요?"
+    },
+    {
+      "id": "op_03",
+      "speaker": "루세트",
+      "portrait": "/images/characters/루세트_행복.png",
+      "background": "/images/backgrounds/허름한 방.png",
+      "fallbackBg": "linear-gradient(180deg, #1e293b 0%, #0f172a 100%)",
+      "effect": "fade",
+      "text": "무료라고요?! 공짜로 전문가가 돈 관리를 해준다니… 역시 오늘은 운수 좋은 날이야!"
+    },
+    {
+      "id": "op_04",
+      "speaker": "티어",
+      "portrait": "/images/characters/티어_화남.png",
+      "background": "/images/backgrounds/허름한 방.png",
+      "fallbackBg": "linear-gradient(180deg, #3b1d2a 0%, #111827 100%)",
+      "effect": "shake",
+      "text": "루세트! 수입은 전무하고 학자금 대출만 5,000만 원이군요! 언제까지 부모님께 기대서 살 거예요?! 아무래도 도와드릴 게 없네요. 돈 생기면 연락하세요."
+    },
+    {
+      "id": "op_05",
+      "speaker": "루세트",
+      "portrait": "/images/characters/루세트_눈물.png",
+      "background": "/images/backgrounds/허름한 방.png",
+      "fallbackBg": "linear-gradient(180deg, #1e293b 0%, #0f172a 100%)",
+      "effect": "shake",
+      "text": "자, 잠깐만요! 정말 제가 할 수 있는 게 아무것도 없을까요? 요정캐피탈에 알바자리라도 주신다면… 요즘 취업 어려운 거 아시잖아요, 요정님…!"
+    },
+    {
+      "id": "op_06",
+      "speaker": "티어",
+      "portrait": "/images/characters/티어_기쁨.png",
+      "background": "/images/backgrounds/계약서.png",
+      "fallbackBg": "linear-gradient(180deg, #1f3354 0%, #0f172a 100%)",
+      "effect": "sparkle",
+      "text": "흠… 반성의 기미가 보이니 특별히 인생역전의 기회를 드리죠! 요정캐피탈의 특별 대출 상품 《인생역전! 청년사업가》 — 창업자금 무려 100억 원입니다!"
+    },
+    {
+      "id": "op_07",
+      "speaker": "티어",
+      "portrait": "/images/characters/티어.png",
+      "background": "/images/backgrounds/계약서.png",
+      "fallbackBg": "linear-gradient(180deg, #3b1d2a 0%, #111827 100%)",
+      "effect": "fade",
+      "text": "조건은 간단해요! 법인 자금 100억 원, 50년 만기일시상환, 연 10% 복리! 빚을 다 갚을 때까지 늙거나 죽지 않으며, 파산해도 '한강의 기적' 포탈로 무한 환생 가능하죠!"
+    },
+    {
+      "id": "op_08",
+      "speaker": "루세트",
+      "portrait": "/images/characters/루세트_감동.png",
+      "background": "/images/backgrounds/계약서_싸인.png",
+      "fallbackBg": "linear-gradient(180deg, #1e293b 0%, #090d16 100%)",
+      "effect": "sparkle",
+      "text": "ㅅ...실패해도 다시 시작할 수 있다면 괜찮겠네요 계약 할게요.....!",
+      "isContract": true
+    }
+  ],
+  "shortReset": [
+    {
+      "id": "op_r1",
+      "speaker": "티어",
+      "portrait": "/images/characters/티어_기쁨.png",
+      "background": "/images/backgrounds/허름한 방.png",
+      "fallbackBg": "linear-gradient(180deg, #2b1f4a 0%, #111827 100%)",
+      "effect": "flash",
+      "text": "어머, {cycle}회차도 어서 와 루세트! 한강에 몸을 던진 느낌은 어땠나요? 정신 차리고 다시 시작해보자구요~",
+      "isContract": true
+    }
+  ]
+}

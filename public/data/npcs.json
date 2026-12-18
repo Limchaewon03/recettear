@@ -1,0 +1,46 @@
+[
+  {
+    "id": "npc_ataho",
+    "name": "아타호",
+    "title": "불운의 천재 컨설턴트",
+    "portrait": "/images/characters/야타호_프로필.png",
+    "dialogue": "크윽… 또 회사가 망했소. 하지만 내 경영 철학은 틀리지 않았소! \"돈에 지배당하지 마십쇼! 돈을 지배하십쇼!\" 날 영입하겠소?",
+    "contractText": "조건: 영입 시 직원 사기 +15%, 방해꾼 대응 성공률 +15%. 단, 직원 사기가 30% 미만으로 떨어지면 실망하고 떠납니다.",
+    "unlockTrigger": { "minMonth": 6, "baseProb": 0.08 },
+    "hireCost": 500000000,
+    "buffs": { "moraleBonus": 15, "antagonistBonus": 0.15 }
+  },
+  {
+    "id": "npc_jeom",
+    "name": "점 부장",
+    "title": "400년차 불멸 채무자",
+    "portrait": "/images/characters/직원_프로필.png",
+    "dialogue": "400년째 빚을 갚고 있는 점 부장입니다. 요정캐피탈의 수법을 누구보다 잘 알죠. 저를 써주시겠습니까?",
+    "contractText": "조건: 영입 시 매월 방해꾼 대응 성공률 +10%, 직원 사기 +5%.",
+    "unlockTrigger": { "minMonth": 12, "baseProb": 0.08 },
+    "hireCost": 400000000,
+    "buffs": { "moraleBonus": 5, "antagonistBonus": 0.10 }
+  },
+  {
+    "id": "npc_sales_lead",
+    "name": "한 팀장",
+    "title": "전설의 영업팀장",
+    "portrait": "/images/characters/영업팀장_프로필.png",
+    "dialogue": "경쟁사들의 견제가 점점 거세지더군요. 제가 영업 전선을 맡아 거래처와 여론을 단단히 붙잡아 드리겠습니다.",
+    "contractText": "조건: 영입 시 방해꾼 대응 성공률 +12%, 직원 사기 +8%.",
+    "unlockTrigger": { "minMonth": 15, "baseProb": 0.07 },
+    "hireCost": 450000000,
+    "buffs": { "moraleBonus": 8, "antagonistBonus": 0.12 }
+  },
+  {
+    "id": "npc_factory_chief",
+    "name": "박 공장장",
+    "title": "베테랑 생산 총괄",
+    "portrait": "/images/characters/공장장_프로필.png",
+    "dialogue": "공장이 커질수록 사보타주나 공급망 흔들기가 잦아집니다. 현장 보안과 사기 관리는 저에게 맡겨주십시오!",
+    "contractText": "조건: 영입 시 방해꾼 대응 성공률 +12%, 직원 사기 +12%.",
+    "unlockTrigger": { "minMonth": 18, "baseProb": 0.07 },
+    "hireCost": 550000000,
+    "buffs": { "moraleBonus": 12, "antagonistBonus": 0.12 }
+  }
+]

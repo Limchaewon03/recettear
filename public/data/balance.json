@@ -1,0 +1,112 @@
+{
+  "initialLoan": 10000000000,
+  "annualInterestRate": 0.10,
+  "maxMonths": 600,
+  "initialPersonalCash": 500000,
+  "monthlyCorpMaintenance": 2000000,
+  "monthlyLivingCost": 1500000,
+  "embezzlementBaseCatchProb": 0.35,
+  "resetDebtCarryRatio": 1.0,
+  "stockCommissionRate": 0.0015,
+  "stockTaxRate": 0.002,
+  "tickMsAtSpeed1": 3000,
+  "antagonistGlobalCooldown": 9,
+  "antagonistIndividualCooldown": 24,
+  "antagonistProbAfterCooldown": 0.11,
+  "npcGlobalCooldown": 18,
+  "npcProbAfterCooldown": 0.10,
+  "earlyGraceMonths": 18,
+  "tutorialGraceMonths": 6,
+  "ipoMinValuation": 5000000000,
+  "ipoIndustryPER": 12,
+  "ipoDiscountRate": 0.15,
+  "ipoTotalShares": 1000000,
+  "ipoDilutionPct": 25,
+  "ipoLiquidityDiscount": 0.30,
+  "demolishRefundRatio": 0.50,
+  "moveCostRatio": 0.10,
+  "inventoryStorageCostPerUnit": 500,
+  "inventoryDecayRate": 0.03,
+  "forestClearCost": 50000000,
+  "stressNaturalRecoveryPerMonth": 2,
+  "stressHighPenalty": -0.08,
+  "endingThresholds": {
+    "balancedMinRatio": 0.30,
+    "specialistMinRatio": 0.65
+  },
+  "drinkAction": {
+    "label": "술 마시기",
+    "icon": "🍺",
+    "cost": 10000000,
+    "stressReduce": 15,
+    "moodGain": 10,
+    "cooldownMonths": 1,
+    "hangoverEfficiencyPenalty": 0.10,
+    "overdrinkProb": 0.20,
+    "overdrinkStressExtra": 5
+  },
+  "planning": {
+    "rdCost": 400000000,
+    "rdSuccessProb": 0.55,
+    "rdQualityGain": 10,
+    "brandAdCost": 300000000,
+    "brandAdGain": 8
+  },
+  "companyReportIntervalMonths": 15,
+  "competitorTotalShares": 100000,
+  "economyPhases": {
+    "boom": {
+      "label": "호황기",
+      "icon": "📈",
+      "desc": "소비와 투자가 활발합니다. 패션·전자 수요와 주가가 상승합니다.",
+      "demandMul": { "apparel": 1.25, "electronics": 1.35, "food": 1.05 },
+      "stockBias": 0.016,
+      "materialCostMul": 1.08,
+      "baseRate": 0.045,
+      "rateDelta": -0.005,
+      "minMonths": 24,
+      "maxMonths": 48
+    },
+    "normal": {
+      "label": "안정기",
+      "icon": "⚖️",
+      "desc": "거시 경제가 균형을 유지하고 있습니다.",
+      "demandMul": { "apparel": 1.0, "electronics": 1.0, "food": 1.0 },
+      "stockBias": 0.004,
+      "materialCostMul": 1.0,
+      "baseRate": 0.05,
+      "rateDelta": 0.0,
+      "minMonths": 24,
+      "maxMonths": 48
+    },
+    "recession": {
+      "label": "불황기",
+      "icon": "📉",
+      "desc": "소비가 위축되고 증시가 약세입니다. 대신 필수재(식품) 수요는 견조하고 금리가 낮습니다.",
+      "demandMul": { "apparel": 0.78, "electronics": 0.70, "food": 1.12 },
+      "stockBias": -0.014,
+      "materialCostMul": 0.90,
+      "baseRate": 0.035,
+      "rateDelta": -0.015,
+      "minMonths": 18,
+      "maxMonths": 36
+    },
+    "stagflation": {
+      "label": "스태그플레이션",
+      "icon": "🔥",
+      "desc": "고물가·고금리·저성장이 겹쳤습니다. 원자재 가격과 대출 이자가 급등합니다!",
+      "demandMul": { "apparel": 0.85, "electronics": 0.80, "food": 1.05 },
+      "stockBias": -0.010,
+      "materialCostMul": 1.25,
+      "baseRate": 0.08,
+      "rateDelta": 0.03,
+      "minMonths": 12,
+      "maxMonths": 24
+    }
+  },
+  "difficultyPresets": {
+    "easy": { "label": "쉬움", "startCash": 15000000000, "eventFreqMul": 0.6, "damageMul": 0.6, "stockVolMul": 0.8, "stressMul": 0.6, "opexMul": 0.85, "compAggroMul": 0.7, "baseInterestRate": 0.05 },
+    "normal": { "label": "보통 (기본)", "startCash": 10000000000, "eventFreqMul": 0.85, "damageMul": 0.8, "stockVolMul": 1.0, "stressMul": 0.85, "opexMul": 1.0, "compAggroMul": 1.0, "baseInterestRate": 0.05 },
+    "original": { "label": "원작급 (극하드)", "startCash": 7000000000, "eventFreqMul": 1.8, "damageMul": 1.75, "stockVolMul": 1.6, "stressMul": 1.6, "opexMul": 1.35, "compAggroMul": 1.6, "baseInterestRate": 0.075 }
+  }
+}

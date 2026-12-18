@@ -1,0 +1,7 @@
+[
+  { "type": "hq", "name": "본사", "icon": "🏛️", "asset": "/images/buildings/hq.png", "scale": 1.0, "offsetX": 0, "offsetY": 0, "cost": 300000000, "monthlyMaint": 5000000, "desc": "경영의 중심지. 다른 건물과 연결되어야 효율이 납니다." },
+  { "type": "factory", "name": "공장", "icon": "🏭", "asset": "/images/buildings/factory.png", "scale": 1.0, "offsetX": 0, "offsetY": 0, "cost": 800000000, "monthlyMaint": 15000000, "desc": "원자재를 완제품으로 생산합니다." },
+  { "type": "warehouse", "name": "물류 창고", "icon": "📦", "asset": "/images/buildings/logistics.png", "scale": 1.0, "offsetX": 0, "offsetY": 0, "cost": 350000000, "monthlyMaint": 6000000, "desc": "재고 보관 및 물류 효율을 높입니다." },
+  { "type": "store", "name": "매장/백화점", "icon": "🏬", "asset": "/images/buildings/store.png", "scale": 1.0, "offsetX": 0, "offsetY": 0, "cost": 500000000, "monthlyMaint": 10000000, "desc": "완제품을 소비자에게 판매합니다." },
+  { "type": "rd_lab", "name": "R&D 연구소", "icon": "🔬", "asset": "/images/buildings/rnd.png", "scale": 1.0, "offsetX": 0, "offsetY": 0, "cost": 600000000, "monthlyMaint": 12000000, "desc": "제품 품질과 신기술을 연구합니다." }
+]

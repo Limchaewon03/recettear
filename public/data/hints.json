@@ -1,0 +1,51 @@
+[
+  {
+    "id": "hint_first_antagonist",
+    "trigger": "first_antagonist",
+    "title": "첫 방해꾼 등장!",
+    "text": "어머~ 드디어 첫 방해꾼이 찾아왔네! 평판과 조력자 보너스에 따라 성공률이 달라지니까 잘 선택해 봐!",
+    "shownOnce": true
+  },
+  {
+    "id": "hint_first_npc",
+    "trigger": "first_npc",
+    "title": "조력자 NPC 등장!",
+    "text": "쓸만한 조력자가 나타났어! 하지만 공짜는 아니지~ 계약 조건을 잘 읽고 영입할지 결정해.",
+    "shownOnce": true
+  },
+  {
+    "id": "hint_low_cash",
+    "trigger": "low_cash",
+    "title": "현금 부족 위기!",
+    "text": "법인 현금이 5억 원 미만으로 떨어졌어! 이러다 파산하면 또 한강 물 온도 체크하러 가야 할지도 몰라~",
+    "shownOnce": true
+  },
+  {
+    "id": "hint_first_exploits_tab",
+    "trigger": "open_exploits",
+    "title": "위험한 전략/허점",
+    "text": "여긴 합법과 불법의 경계선이야~ 돈을 빨리 벌 순 있지만 감시 게이지가 차오르면 철컹철컹할 수 있어!",
+    "shownOnce": true
+  },
+  {
+    "id": "hint_ipo_ready",
+    "trigger": "ipo_ready",
+    "title": "자사주 상장(IPO) 가능!",
+    "text": "축하해! 이제 주식 탭에서 자사주 상장(IPO)을 눌러 공모자금 30억 원을 조달할 수 있어!",
+    "shownOnce": true
+  },
+  {
+    "id": "hint_high_stress",
+    "trigger": "high_stress",
+    "title": "스트레스 80% 돌파!",
+    "text": "루세트 표정이 안 좋네~ 스트레스가 80% 이상이면 이벤트 대응 성공률이 15%나 떨어지니까 조심해!",
+    "shownOnce": true
+  },
+  {
+    "id": "hint_first_reset",
+    "trigger": "first_reset",
+    "title": "첫 회차 리셋",
+    "text": "어머, 벌써 리셋이야? 다음 회차부터는 이전 빚의 일부가 합산되니까 더 열심히 굴려야 할걸~",
+    "shownOnce": true
+  }
+]

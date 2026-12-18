@@ -1,0 +1,74 @@
+[
+  {
+    "id": "comp_ariadne",
+    "name": "아리아드네 패션",
+    "industryId": "apparel",
+    "personality": "공격적",
+    "price": 68000,
+    "quality": 62,
+    "brand": 70,
+    "cash": 18000000000,
+    "stockId": "STK01",
+    "logo": "/images/characters/프랑_프로필.png"
+  },
+  {
+    "id": "comp_leezy",
+    "name": "이지 테크",
+    "industryId": "apparel",
+    "personality": "모방형",
+    "price": 58000,
+    "quality": 48,
+    "brand": 45,
+    "cash": 9000000000,
+    "stockId": "STK02",
+    "logo": "/images/characters/이지_프로필.png"
+  },
+  {
+    "id": "comp_yuri",
+    "name": "유리 전자",
+    "industryId": "electronics",
+    "personality": "공격적",
+    "price": 270000,
+    "quality": 68,
+    "brand": 72,
+    "cash": 25000000000,
+    "stockId": "STK07",
+    "logo": "/images/characters/루세트_유리전자.png"
+  },
+  {
+    "id": "comp_igi",
+    "name": "마리오우",
+    "industryId": "electronics",
+    "personality": "보수적",
+    "price": 240000,
+    "quality": 55,
+    "brand": 50,
+    "cash": 15000000000,
+    "stockId": "STK06",
+    "logo": "/images/characters/마리오_경쟁사"
+  },
+  {
+    "id": "comp_krabs",
+    "name": "집게 홀딩스",
+    "industryId": "food",
+    "personality": "공격적",
+    "price": 30000,
+    "quality": 52,
+    "brand": 60,
+    "cash": 12000000000,
+    "stockId": "STK05",
+    "logo": "/images/characters/집게사장_경쟁사"
+  },
+  {
+    "id": "comp_fresh",
+    "name": "프레시 푸드",
+    "industryId": "food",
+    "personality": "보수적",
+    "price": 35000,
+    "quality": 65,
+    "brand": 55,
+    "cash": 10000000000,
+    "stockId": "STK22",
+    "logo": "/images/characters/루세트_푸드.png"
+  }
+]

@@ -1,0 +1,19 @@
+{
+  "colors": {
+    "bg": "#F2F4F6",
+    "panel": "#FFFFFF",
+    "panelBorder": "#E5E8EB",
+    "text": "#191F28",
+    "muted": "#6B7684",
+    "accent": "#3182F6",
+    "danger": "#F04452",
+    "success": "#00B493",
+    "warn": "#FF9500"
+  },
+  "fontFamily": "'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif",
+  "debtBanner": {
+    "baseFontSizePx": 18,
+    "perCycleFontIncreasePx": 2,
+    "maxFontSizePx": 34
+  }
+}

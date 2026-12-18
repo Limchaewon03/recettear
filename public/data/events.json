@@ -1,0 +1,47 @@
+[
+  {
+    "id": "evt_fashion_boom",
+    "title": "패션 대호황! 스트리트 패션 열풍",
+    "portrait": "/images/characters/티어_호재뉴스.png",
+    "text": "SNS에서 레트로 패션이 대유행입니다! 패션/유통 업종 주가가 급등합니다.",
+    "autoPause": false,
+    "trigger": { "minMonth": 3, "baseProb": 0.05 },
+    "effect": { "sectorBoost": "패션/유통", "stockPct": 0.15, "mood": 8 }
+  },
+  {
+    "id": "evt_bio_approval",
+    "title": "[대박] 퀀텀 제약 신약 임상 승인!",
+    "portrait": "/images/characters/티어_호재뉴스.png",
+    "text": "제약/바이오 섹터에 초대형 신약 승인 소식이 전해졌습니다! 주가가 폭등할 가능성이 높습니다.",
+    "autoPause": false,
+    "trigger": { "minMonth": 6, "baseProb": 0.04 },
+    "effect": { "sectorBoost": "제약/바이오", "stockPct": 0.28, "mood": 5 }
+  },
+  {
+    "id": "evt_bio_fail",
+    "title": "[폭락] 바이오 임상 3상 실패 쇼크!",
+    "portrait": "/images/characters/티어_악재뉴스.png",
+    "text": "제약/바이오 섹터의 핵심 파이프라인이 임상에 실패하며 투매가 쏟아집니다!",
+    "autoPause": false,
+    "trigger": { "minMonth": 6, "baseProb": 0.04 },
+    "effect": { "sectorBoost": "제약/바이오", "stockPct": -0.26, "stress": 5 }
+  },
+  {
+    "id": "evt_earnings_surprise",
+    "title": "[호재] IT/반도체 어닝 서프라이즈!",
+    "portrait": "/images/characters/티어_호재뉴스.png",
+    "text": "글로벌 수요 폭증으로 IT/반도체 실적이 시장 예상치를 크게 상회했습니다.",
+    "autoPause": false,
+    "trigger": { "minMonth": 8, "baseProb": 0.04 },
+    "effect": { "sectorBoost": "IT/반도체", "stockPct": 0.20, "mood": 5 }
+  },
+  {
+    "id": "evt_market_crash",
+    "title": "[충격] 글로벌 금리 쇼크!",
+    "portrait": "/images/characters/티어_악재뉴스.png",
+    "text": "중앙은행의 깜짝 금리 인상으로 증시 전체가 얼어붙었습니다!",
+    "autoPause": true,
+    "trigger": { "minMonth": 10, "baseProb": 0.04 },
+    "effect": { "sectorBoost": "ALL", "stockPct": -0.12, "stress": 8 }
+  }
+]

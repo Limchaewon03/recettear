@@ -1,0 +1,83 @@
+{
+  "happy": {
+    "id": "happy",
+    "title": "✨ 해피엔딩: 완전 청산 & 현실 복귀",
+    "subtitle": "진짜 캐피탈리스트의 새로운 시작",
+    "tierDialogue": "티어: \"사업과 주식을 모두 마스터하고 50년 복리 빚을 완벽하게 청산하다니… 현실에서도 분명 잘 해낼 거야!\"",
+    "bonusText": "해피엔딩 달성! 경영과 투자의 지식을 품고 현실에서 좋아하는 사업을 즐기는 루세트",
+    "cuts": [
+      {
+        "speaker": "티어",
+        "portrait": "/images/characters/티어_맨붕.png",
+        "background": "/images/backgrounds/대형 사옥.png",
+        "effect": "shake",
+        "text": "잠깐… 계산기가 고장 난 거 아니야?! 사업에 주식까지 굴려서 진짜로 만기 원리금을 한 푼도 안 남기고 전부 갚았다고?!"
+      },
+      {
+        "speaker": "티어",
+        "portrait": "/images/characters/티어_기쁨.png",
+        "background": "/images/backgrounds/계약서_싸인.png",
+        "effect": "flash",
+        "text": "후후… 인정할 수밖에 없네. 요정캐피탈과의 50년 《인생역전! 청년사업가》 계약은 오늘부로 완전히 종료야! 정말 수고했어, 루세트!"
+      },
+      {
+        "speaker": "루세트",
+        "portrait": "/images/characters/루세트_감동.png",
+        "background": "/images/backgrounds/루세트ceo자리.png",
+        "effect": "fade",
+        "text": "처음엔 아무것도 몰라서 빚에 쫓기기만 했는데… 공장을 세우고, 시장을 읽고, 주식과 복리를 다루면서 진짜 경영이 뭔지 몸으로 배웠어."
+      },
+      {
+        "speaker": "내레이션",
+        "portrait": "/images/characters/루세트_감동.png",
+        "background": "/images/backgrounds/허름한 방.png",
+        "effect": "light_return",
+        "text": "따스한 황금빛이 루세트를 포근하게 감싸 안았다. 눈부신 빛이 서서히 잦아들자, 루세트는 그리웠던 현실 세계의 상쾌한 아침 햇살 속에 서 있었다."
+      },
+      {
+        "speaker": "루세트",
+        "portrait": "/images/characters/루세트.png",
+        "background": "/images/backgrounds/일반 사무실.png",
+        "effect": "sparkle",
+        "text": "이제는 빚을 갚기 위해서가 아니라, 내가 진짜 좋아하는 일을 하면서 사업을 즐길 수 있어! 자, 현실에서도 기분 좋게 외쳐볼까? \"캐피탈리즘 호!\""
+      }
+    ]
+  },
+  "bad": {
+    "id": "bad",
+    "title": "💀 배드엔딩: 원양 노역선 아틀리에호",
+    "subtitle": "시급 5,000원 · 불로불사 평생 노역",
+    "tierDialogue": "메루루: \"어서 오라앀! 늙지도 않고 죽어도 부활하는 아틀리에호에서 시간당 5,000원 받으며 평생 빚 갚는 거라앀!\"",
+    "bonusText": "사업과 주식 투자를 병행해 50년 만기 복리 부채를 청산하고 해피엔딩에 도전해 보세요.",
+    "cuts": [
+      {
+        "speaker": "티어",
+        "portrait": "/images/characters/티어_기쁨.png",
+        "background": "/images/backgrounds/계약서.png",
+        "effect": "shake",
+        "text": "어머~ 50년 만기가 끝났는데 상환액이 부족하네? 계약서 하단 특약대로, 남은 빚은 이제 몸으로 갚아야 해~"
+      },
+      {
+        "speaker": "메루루",
+        "portrait": "/images/characters/메루루_프로필.png",
+        "background": "/images/backgrounds/아틀리에호_선박.jpg",
+        "effect": "flash",
+        "text": "어서 오라앀! 여기가 바로 요정캐피탈 직영 원양 노역선 《아틀리에호》라앀! 늙지도 않고, 죽어도 바로 부활하는 마법의 어선이지!"
+      },
+      {
+        "speaker": "루세트",
+        "portrait": "/images/characters/루세트_눈물.png",
+        "background": "/images/backgrounds/아틀리에호_노역.jpg",
+        "effect": "shake",
+        "text": "시, 시급이 5,000원이라고요?! 이 거대한 부채를 시간당 5,000원으로 언제 다 갚아요!! 거기다 죽어도 부활해서 평생 노역이라니…!"
+      },
+      {
+        "speaker": "내레이션",
+        "portrait": "/images/characters/루세트_눈물.png",
+        "background": "/images/backgrounds/아틀리에호_노역.jpg",
+        "effect": "fade",
+        "text": "거친 파도 위, 늙지 않는 육체와 끝없는 부활 속에서 루세트는 시간당 5,000원을 받으며 끝나지 않는 부채 상환 노역을 이어가게 되었다…"
+      }
+    ]
+  }
+}

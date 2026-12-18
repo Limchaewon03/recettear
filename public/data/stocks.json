@@ -1,0 +1,15 @@
+[
+  { "id": "STK01", "name": "아리아드네 패션", "sector": "패션/유통", "basePrice": 85000, "volatility": 0.08, "logo": "" },
+  { "id": "STK02", "name": "이지 건설", "sector": "건설/중공업", "basePrice": 42000, "volatility": 0.14, "logo": "" },
+  { "id": "STK03", "name": "요정캐피탈", "sector": "금융", "basePrice": 120000, "volatility": 0.06, "logo": "/images/characters/티어.png" },
+  { "id": "STK04", "name": "핫산 투자신탁", "sector": "금융", "basePrice": 18000, "volatility": 0.22, "logo": "/images/characters/핫산_프로필.png" },
+  { "id": "STK05", "name": "집게 홀딩스", "sector": "식품/외식", "basePrice": 55000, "volatility": 0.07, "logo": "" },
+  { "id": "STK06", "name": "이기 아이언", "sector": "중공업", "basePrice": 73000, "volatility": 0.09, "logo": "" },
+  { "id": "STK07", "name": "유리 전자", "sector": "IT/반도체", "basePrice": 94000, "volatility": 0.11, "logo": "" },
+  { "id": "STK08", "name": "아틀리에 해운", "sector": "물류", "basePrice": 31000, "volatility": 0.10, "logo": "" },
+  { "id": "STK12", "name": "블랙코미디 엔터", "sector": "미디어", "basePrice": 39000, "volatility": 0.16, "logo": "" },
+  { "id": "STK14", "name": "그린에너지 파워", "sector": "에너지", "basePrice": 62000, "volatility": 0.09, "logo": "" },
+  { "id": "STK16", "name": "퀀텀 제약", "sector": "제약/바이오", "basePrice": 110000, "volatility": 0.20, "logo": "" },
+  { "id": "STK22", "name": "프레시 푸드", "sector": "식품", "basePrice": 24000, "volatility": 0.06, "logo": "" },
+  { "id": "STK25", "name": "모던 가구", "sector": "가구/유통", "basePrice": 41000, "volatility": 0.08, "logo": "" }
+]

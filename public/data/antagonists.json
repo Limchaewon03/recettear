@@ -1,0 +1,290 @@
+[
+  {
+    "id": "ant_leezy",
+    "name": "이지",
+    "title": "경쟁사 사장 겸 테러리스트",
+    "portrait": "/images/characters/이지_프로필.png",
+    "dialogue": "크크큭! 네 공장이 꽤 잘 나가는 것 같군~ 오늘 밤 불꽃놀이(회사 폭탄 테러)를 선물해주지~이-지!",
+    "trigger": { "minMonth": 12, "minCycle": 1, "baseProb": 0.05 },
+    "responses": [
+      {
+        "id": "security",
+        "label": "사설 경비대 긴급 고용 (-3억 원)",
+        "cost": 300000000,
+        "baseSuccessProb": 0.78,
+        "repWeight": 0.002,
+        "successText": "경비대가 이지의 폭탄 테러 시도를 현장에서 저지했습니다! (+평판 8)",
+        "successEffect": { "reputation": 8, "stress": -5 },
+        "failText": "경비망을 뚫고 공장 창고 일부가 파손되었습니다! (-6억 원)",
+        "failEffect": { "corpCash": -600000000, "stress": 15 }
+      },
+      {
+        "id": "ignore",
+        "label": "설마 진짜 하겠어? (방치 · 초고위험)",
+        "cost": 0,
+        "baseSuccessProb": 0.12,
+        "repWeight": 0,
+        "successText": "기적적으로 이지가 길을 잃어 공장을 찾지 못했습니다!",
+        "successEffect": { "mood": 5 },
+        "failText": "쾅!! 핵심 공장 라인이 폭파되어 막대한 복구비가 발생했습니다! (-15억 원)",
+        "failEffect": { "corpCash": -1500000000, "stress": 25, "mood": -20 }
+      }
+    ]
+  },
+  {
+    "id": "ant_hassan",
+    "name": "핫산",
+    "title": "투자신탁 설립자",
+    "portrait": "/images/characters/핫산_프로필.png",
+    "dialogue": "이봐 루세트! 나랑 같이 작전주 하나만 크게 띄우자고! 판돈만 대면 몇 배로 불려줄게~",
+    "trigger": { "minMonth": 10, "minCycle": 1, "baseProb": 0.05 },
+    "responses": [
+      {
+        "id": "reject",
+        "label": "단칼에 거절한다",
+        "cost": 0,
+        "baseSuccessProb": 0.88,
+        "repWeight": 0.001,
+        "successText": "사기꾼의 꾐에 넘어가지 않았습니다! (+평판 5)",
+        "successEffect": { "reputation": 5 },
+        "failText": "거절하자 핫산이 악성 루머를 퍼뜨렸습니다. (-평판 6)",
+        "failEffect": { "reputation": -6, "stress": 8 }
+      },
+      {
+        "id": "join",
+        "label": "거액을 걸고 동참한다 (-5억 원 · 하이리스크)",
+        "cost": 500000000,
+        "baseSuccessProb": 0.35,
+        "repWeight": 0,
+        "successText": "운 좋게 고점에서 빠져나와 초대박을 터뜨렸습니다! (+18억 원)",
+        "successEffect": { "corpCash": 1800000000, "mood": 15 },
+        "failText": "핫산이 돈을 들고 잠적하고 주가조작 책임만 뒤집어썼습니다! (-14억 원, 평판 -18)",
+        "failEffect": { "corpCash": -1400000000, "reputation": -18, "stress": 25 }
+      }
+    ]
+  },
+  {
+    "id": "ant_fran",
+    "name": "프랑",
+    "title": "아리아드네 패션 회장",
+    "portrait": "/images/characters/프랑_프로필.png",
+    "dialogue": "어머, 풋내기 주제에 의류 시장에 발을 들였네? 원단 공급처는 내가 다 사들였으니 어쩔 셈이니~",
+    "trigger": { "minMonth": 14, "minCycle": 1, "baseProb": 0.05 },
+    "responses": [
+      {
+        "id": "ftc",
+        "label": "공정거래위원회 제소 (-2.5억 원)",
+        "cost": 250000000,
+        "baseSuccessProb": 0.68,
+        "repWeight": 0.003,
+        "successText": "매점매석 혐의가 인정되어 프랑에게서 손해배상을 받아냈습니다! (+3.5억 원, 평판 +8)",
+        "successEffect": { "reputation": 8, "corpCash": 350000000 },
+        "failText": "로비에 막혀 기각되고 소송 비용만 날렸습니다. (-3억 원)",
+        "failEffect": { "corpCash": -300000000, "stress": 10 }
+      },
+      {
+        "id": "endure",
+        "label": "웃돈을 주고 대체 원단 확보 (-4억 원)",
+        "cost": 400000000,
+        "baseSuccessProb": 1.0,
+        "repWeight": 0,
+        "successText": "비싼 값에 원단을 확보해 생산 차질을 막았습니다.",
+        "successEffect": { "stress": 8 },
+        "failText": "",
+        "failEffect": {}
+      }
+    ]
+  },
+  {
+    "id": "ant_podolski",
+    "name": "포돌스키",
+    "title": "부패 경찰",
+    "portrait": "/images/characters/포돌스키_프로필.png",
+    "dialogue": "어이 사장님, 장부 정리 좀 깔끔하게 하셔야지? 성의 표시만 해주면 눈 감아 드릴게.",
+    "trigger": { "minMonth": 12, "minCycle": 1, "baseProb": 0.05 },
+    "responses": [
+      {
+        "id": "bribe",
+        "label": "조용히 합의금을 건넨다 (-3.5억 원)",
+        "cost": 350000000,
+        "baseSuccessProb": 0.85,
+        "repWeight": 0,
+        "successText": "포돌스키가 싱글벙글하며 돌아갔습니다. (평판 -4)",
+        "successEffect": { "reputation": -4 },
+        "failText": "함정수사였다! 추가 과징금을 물었습니다. (-5억 원)",
+        "failEffect": { "corpCash": -500000000, "reputation": -10, "stress": 15 }
+      },
+      {
+        "id": "audit",
+        "label": "떳떳하게 정식 감사를 받는다 (-1억 원 회계비용)",
+        "cost": 100000000,
+        "baseSuccessProb": 0.65,
+        "repWeight": 0.003,
+        "successText": "결백이 증명되어 모범 기업 표창을 받았습니다! (+평판 10)",
+        "successEffect": { "reputation": 10, "mood": 8 },
+        "failText": "사소한 트집을 잡혀 과태료를 물었습니다. (-4억 원)",
+        "failEffect": { "corpCash": -400000000, "stress": 10 }
+      }
+    ]
+  },
+  {
+    "id": "ant_krabs",
+    "name": "집게 사장",
+    "title": "집게 홀딩스 회장",
+    "portrait": "/images/characters/집게사장_경쟁사",
+    "dialogue": "아가아가아가! 내 구역에서 장사를 하겠다고? 유통 마진을 싹 다 올려놓았으니 버틸 수 있으면 버텨보라고!",
+    "trigger": { "minMonth": 15, "minCycle": 1, "baseProb": 0.05 },
+    "responses": [
+      {
+        "id": "direct_supply",
+        "label": "직거래 유통망 긴급 계약 (-3억 원)",
+        "cost": 300000000,
+        "baseSuccessProb": 0.75,
+        "repWeight": 0.002,
+        "successText": "집게 홀딩스의 유통 독점을 뚫고 안정적인 납품처를 확보했습니다! (+평판 6)",
+        "successEffect": { "reputation": 6, "mood": 5 },
+        "failText": "계약이 지연되어 물류 손실이 발생했습니다. (-4억 원)",
+        "failEffect": { "corpCash": -400000000, "stress": 10 }
+      },
+      {
+        "id": "discount_war",
+        "label": "맞불 할인 프로모션 진행 (-2억 원)",
+        "cost": 200000000,
+        "baseSuccessProb": 0.60,
+        "repWeight": 0.002,
+        "successText": "소비자들이 우리 편을 들어주며 브랜드 이미지가 올랐습니다! (+평판 5)",
+        "successEffect": { "reputation": 5 },
+        "failText": "출혈 경쟁으로 수익이 줄어들었습니다. (-3.5억 원)",
+        "failEffect": { "corpCash": -350000000, "stress": 12 }
+      }
+    ]
+  },
+  {
+    "id": "ant_mario",
+    "name": "마리오우",
+    "title": "마리오우 대표이사",
+    "portrait": "/images/characters/마리오_경쟁사",
+    "dialogue": "호호, 네 회사 제품이 우리 핵심 설계와 꽤 닮았더군? 특허 사용료를 내든지 법정에서 보자고!",
+    "trigger": { "minMonth": 16, "minCycle": 1, "baseProb": 0.05 },
+    "responses": [
+      {
+        "id": "patent_defense",
+        "label": "특허 전문 로펌 선임 (-4억 원)",
+        "cost": 400000000,
+        "baseSuccessProb": 0.75,
+        "repWeight": 0.002,
+        "successText": "독자 기술임을 입증해 소송에서 완승했습니다! (+평판 9)",
+        "successEffect": { "reputation": 9, "mood": 6 },
+        "failText": "일부 특허 침해가 인정되어 로열티를 지급했습니다. (-5억 원)",
+        "failEffect": { "corpCash": -500000000, "stress": 12 }
+      },
+      {
+        "id": "royalty_deal",
+        "label": "원만하게 라이선스 합의 (-3억 원)",
+        "cost": 300000000,
+        "baseSuccessProb": 1.0,
+        "repWeight": 0,
+        "successText": "불필요한 분쟁을 피하고 빠르게 생산을 재개했습니다.",
+        "successEffect": { "stress": 5 },
+        "failText": "",
+        "failEffect": {}
+      }
+    ]
+  },
+  {
+    "id": "ant_yuri",
+    "name": "유리 전자",
+    "title": "유리 전자 전략본부",
+    "portrait": "/images/characters/루세트_유리전자.png",
+    "dialogue": "당신 회사의 핵심 인력들이 꽤 탐나더군요. 연봉 2배 조건으로 스카우트 제안을 넣어두었습니다.",
+    "trigger": { "minMonth": 18, "minCycle": 1, "baseProb": 0.04 },
+    "responses": [
+      {
+        "id": "retention_bonus",
+        "label": "핵심 인력 잔류 보너스 지급 (-4.5억 원)",
+        "cost": 450000000,
+        "baseSuccessProb": 0.85,
+        "repWeight": 0.002,
+        "successText": "직원들이 감동하며 잔류를 선택했습니다! (+평판 7, 기분 +8)",
+        "successEffect": { "reputation": 7, "mood": 8 },
+        "failText": "일부 핵심 인력이 이탈해 업무 차질이 생겼습니다. (-4억 원)",
+        "failEffect": { "corpCash": -400000000, "stress": 12 }
+      },
+      {
+        "id": "counter_pr",
+        "label": "비전 발표로 직원 설득 (-1.5억 원)",
+        "cost": 150000000,
+        "baseSuccessProb": 0.55,
+        "repWeight": 0.003,
+        "successText": "진심 어린 설득으로 인력 유출을 막아냈습니다! (+평판 5)",
+        "successEffect": { "reputation": 5 },
+        "failText": "인력 이탈로 추가 채용 비용이 발생했습니다. (-5억 원)",
+        "failEffect": { "corpCash": -500000000, "stress": 14 }
+      }
+    ]
+  },
+  {
+    "id": "ant_fresh",
+    "name": "프레시 푸드",
+    "title": "프레시 푸드 마케팅팀",
+    "portrait": "/images/characters/루세트_푸드.png",
+    "dialogue": "요즘 소비자들 사이에 귀사 제품 품질에 대한 의문이 돌고 있더군요~ 저희가 비교 광고 좀 내보냈습니다!",
+    "trigger": { "minMonth": 15, "minCycle": 1, "baseProb": 0.04 },
+    "responses": [
+      {
+        "id": "quality_cert",
+        "label": "공인 품질 인증 공개 반박 (-2.5억 원)",
+        "cost": 250000000,
+        "baseSuccessProb": 0.78,
+        "repWeight": 0.002,
+        "successText": "객관적 인증 결과로 비방 광고를 역풍 맞게 했습니다! (+평판 8)",
+        "successEffect": { "reputation": 8, "mood": 5 },
+        "failText": "해명이 늦어져 단기 매출이 주춤했습니다. (-3.5억 원)",
+        "failEffect": { "corpCash": -350000000, "stress": 10 }
+      },
+      {
+        "id": "ignore_pr",
+        "label": "무대응으로 일관한다",
+        "cost": 0,
+        "baseSuccessProb": 0.40,
+        "repWeight": 0.002,
+        "successText": "소비자들이 비방 광고를 무시하고 넘어갔습니다.",
+        "successEffect": {},
+        "failText": "루머가 퍼지며 평판이 떨어졌습니다. (-평판 8, -2.5억 원)",
+        "failEffect": { "corpCash": -250000000, "reputation": -8, "stress": 10 }
+      }
+    ]
+  },
+  {
+    "id": "ant_ants",
+    "name": "성난 개미 군중",
+    "title": "소액주주 연대",
+    "portrait": "/images/characters/개미군중_프로필.png",
+    "dialogue": "주가가 이게 뭡니까!! 대표님 당장 나와서 주주 환원 대책을 발표하세요! 안 그러면 불매운동 들어갑니다!",
+    "trigger": { "minMonth": 16, "minCycle": 1, "baseProb": 0.04 },
+    "responses": [
+      {
+        "id": "shareholder_meeting",
+        "label": "주주 간담회 & 특별 보상 (-3억 원)",
+        "cost": 300000000,
+        "baseSuccessProb": 0.80,
+        "repWeight": 0.002,
+        "successText": "개미 군중이 열광적인 우호 주주로 돌아섰습니다! (+평판 9, 기분 +6)",
+        "successEffect": { "reputation": 9, "mood": 6 },
+        "failText": "간담회가 소란스럽게 끝나며 이미지가 손상되었습니다. (-3억 원)",
+        "failEffect": { "corpCash": -300000000, "reputation": -5, "stress": 10 }
+      },
+      {
+        "id": "pr_statement",
+        "label": "공식 입장문으로 진정 시도 (-1억 원)",
+        "cost": 100000000,
+        "baseSuccessProb": 0.55,
+        "repWeight": 0.003,
+        "successText": "차분한 해명으로 여론을 잠재웠습니다.",
+        "successEffect": { "reputation": 3 },
+        "failText": "반발이 거세져 일시적 불매운동이 벌어졌습니다. (-4억 원, 평판 -6)",
+        "failEffect": { "corpCash": -400000000, "reputation": -6, "stress": 12 }
+      }
+    ]
+  }
+]

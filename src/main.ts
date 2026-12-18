@@ -87,7 +87,6 @@ let selectedIndustryId = 'apparel';
 let selectedBuildingType: 'select' | 'hq' | 'material_hub' | 'factory' | 'warehouse' | 'store' | 'rd_lab' = 'select';
 let selectedGridBuildingId: string | null = null;
 let movingBuildingId: string | null = null;
-let is3DGrid = true;
 let portModalOpen = false;
 let tierToast: string | null = null;
 
@@ -167,12 +166,31 @@ const START_COMIC_PANELS = [
 let bgmAudio: HTMLAudioElement | null = null;
 let bgmCurrentSrc = '/audio/cave_bgm.mp3';
 let bgmMuted = localStorage.getItem('capitalism_ho_bgm_muted_v1') === '1';
+let bgmVolume = (() => {
+  const raw = Number(localStorage.getItem('capitalism_ho_bgm_volume_v1'));
+  return Number.isFinite(raw) && raw >= 0 && raw <= 1 ? raw : 0.5;
+})();
+
+function setBgmVolume(vol: number): void {
+  bgmVolume = Math.max(0, Math.min(1, Number(vol.toFixed(2))));
+  localStorage.setItem('capitalism_ho_bgm_volume_v1', String(bgmVolume));
+  if (bgmAudio) {
+    bgmAudio.volume = bgmVolume;
+  }
+  const pctEl = document.getElementById('bgm-vol-pct');
+  if (pctEl) pctEl.textContent = `${Math.round(bgmVolume * 100)}%`;
+  if (bgmVolume > 0 && bgmMuted) {
+    bgmMuted = false;
+    localStorage.setItem('capitalism_ho_bgm_muted_v1', '0');
+    playGameBgm();
+  }
+}
 
 function updateBgmButtonLabel(): void {
   const btn = document.getElementById('btn-bgm-toggle');
   if (!btn) return;
   const playing = !bgmMuted && !!bgmAudio && !bgmAudio.paused;
-  btn.textContent = playing ? '🔊 음악 켬' : '🔇 음악 끔';
+  btn.textContent = playing ? '🔊' : '🔇';
 }
 
 function ensureBgmAudio(src = bgmCurrentSrc): HTMLAudioElement {
@@ -180,7 +198,7 @@ function ensureBgmAudio(src = bgmCurrentSrc): HTMLAudioElement {
     bgmAudio = new Audio(src);
     bgmCurrentSrc = src;
     bgmAudio.loop = true;
-    bgmAudio.volume = 0.5;
+    bgmAudio.volume = bgmVolume;
     bgmAudio.preload = 'auto';
     bgmAudio.addEventListener('play', updateBgmButtonLabel);
     bgmAudio.addEventListener('pause', updateBgmButtonLabel);
@@ -1503,7 +1521,6 @@ function renderTabContent(): string {
           <div style="display:flex;gap:8px;align-items:center;">
             <span style="font-size:11px;color:var(--success);font-weight:700;">🚚 ${calcGridLogisticsBonus(biz.grid).label}</span>
             <button id="btn-iso-fullscreen" style="font-size:11px;padding:4px 10px;">⛶ 전체화면</button>
-            <button id="btn-toggle-3d" style="font-size:11px;padding:4px 10px;">${is3DGrid ? '🧊 3D 쿼터뷰 ON' : '📐 2D 평면뷰'}</button>
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center;">
@@ -1520,25 +1537,7 @@ function renderTabContent(): string {
           ${lastPlacedUndo && lastPlacedUndo.month === state.month ? `<button id="btn-grid-undo" class="warn" style="font-size:12px;margin-left:auto;">↩️ 방금 배치 되돌리기 (100% 환불)</button>` : ''}
         </div>
         <div style="display:flex;flex-direction:column;gap:14px;">
-          ${
-            is3DGrid
-              ? `<canvas id="iso-grid-canvas" style="width:100%;height:540px;border-radius:14px;cursor:pointer;display:block;"></canvas>`
-              : `<div style="display:grid;grid-template-columns:repeat(8,1fr);gap:4px;">
-                  ${Array.from({ length: 48 }, (_, idx) => {
-                    const x = idx % 8;
-                    const y = Math.floor(idx / 8);
-                    const placed = (biz.grid ?? []).find((g) => g.x === x && g.y === y);
-                    const def = placed ? data.buildings.find((d) => d.type === placed.type) : null;
-                    const isSel = placed && placed.id === selectedGridBuildingId;
-                    return `<button class="grid-tile ${isSel ? 'active' : ''}" data-gx="${x}" data-gy="${y}" data-bid="${placed?.id ?? ''}"
-                      style="height:46px;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid ${
-                        placed ? (placed.connected ? 'var(--accent)' : 'var(--danger)') : 'var(--panel-border)'
-                      };background:${placed ? 'var(--soft-blue)' : 'var(--soft-bg)'};font-size:11px;">
-                      ${placed && def ? `<span>${def.icon}</span><span style="font-size:9px;font-weight:700;">Lv.${placed.level}${placed.connected ? '' : '⚠️'}</span>` : `<span style="color:var(--muted);font-size:10px;">+</span>`}
-                    </button>`;
-                  }).join('')}
-                </div>`
-          }
+          <canvas id="iso-grid-canvas" style="width:100%;height:540px;border-radius:14px;cursor:pointer;display:block;"></canvas>
           <div class="stat-pill" style="font-size:12px;">
             ${(() => {
               const selB = (biz.grid ?? []).find((g) => g.id === selectedGridBuildingId);
@@ -2935,6 +2934,17 @@ function renderPlaying(): void {
             <button id="spd-2" class="${state.speed === 2 ? 'active' : ''}">2x</button>
             <button id="spd-4" class="${state.speed === 4 ? 'active' : ''}">4x</button>
           </div>
+          ${(() => {
+            const cashCol = state.corpCash < 0 ? 'var(--danger)' : state.corpCash < 1_000_000_000 ? 'var(--warn)' : 'var(--success)';
+            const deltaHtml =
+              lastCashDelta && lastCashDelta.month === state.month && lastCashDelta.amount !== 0
+                ? `<span style="margin-left:6px;font-size:11px;font-weight:800;color:${lastCashDelta.amount > 0 ? 'var(--success)' : 'var(--danger)'};">${lastCashDelta.amount > 0 ? `▲ +${formatKRW(lastCashDelta.amount)}` : `▼ ${formatKRW(lastCashDelta.amount)}`}</span>`
+                : '';
+            return `<div class="stat-pill" style="padding:5px 12px;border:1.5px solid ${cashCol};background:var(--panel);">
+              <div class="stat-label" style="font-size:10px;">💰 보유 법인 자금</div>
+              <div class="stat-value" style="font-size:14px;color:${cashCol};white-space:nowrap;">${formatKRW(state.corpCash)}${deltaHtml}</div>
+            </div>`;
+          })()}
         </div>
 
         <div class="hud-group">
@@ -2948,7 +2958,11 @@ function renderPlaying(): void {
                   🔐 ${authBusy ? '로그인 중...' : 'Google 로그인'}
                 </button>`
           }
-          <button id="btn-bgm-toggle" title="배경음악 켜기/끄기">${!bgmMuted && bgmAudio && !bgmAudio.paused ? '🔊 음악 켬' : '🔇 음악 끔'}</button>
+          <div style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:8px;border:1px solid var(--panel-border);background:var(--panel);" title="배경음악 음소거 및 볼륨 조절">
+            <button id="btn-bgm-toggle" style="border:none;background:none;padding:2px 4px;font-size:14px;cursor:pointer;" title="배경음악 켜기/끄기">${!bgmMuted && bgmAudio && !bgmAudio.paused ? '🔊' : '🔇'}</button>
+            <input id="rng-bgm-vol" type="range" min="0" max="100" step="5" value="${Math.round(bgmVolume * 100)}" style="width:68px;cursor:pointer;" />
+            <span id="bgm-vol-pct" style="font-size:11px;color:var(--muted);min-width:28px;text-align:right;">${Math.round(bgmVolume * 100)}%</span>
+          </div>
           <button id="btn-glossary" title="단축키: ?">❓ 도움말</button>
           <button id="btn-manual-reset" class="warn">🔄 회차 리셋</button>
           <button id="btn-reset" class="danger">초기화</button>
@@ -3170,6 +3184,10 @@ function renderPlaying(): void {
   document.getElementById('btn-bgm-toggle')?.addEventListener('click', () => {
     toggleGameBgm();
     render();
+  });
+  document.getElementById('rng-bgm-vol')?.addEventListener('input', (e) => {
+    const pct = Number((e.target as HTMLInputElement).value);
+    setBgmVolume(pct / 100);
   });
   document.getElementById('btn-glossary')?.addEventListener('click', () => {
     glossaryOpen = !glossaryOpen;
@@ -3697,10 +3715,6 @@ function renderPlaying(): void {
       document.getElementById('iso-grid-canvas')?.requestFullscreen?.();
     });
 
-    document.getElementById('btn-toggle-3d')?.addEventListener('click', () => {
-      is3DGrid = !is3DGrid;
-      render();
-    });
     document.querySelectorAll<HTMLButtonElement>('.btn-pal').forEach((btn) => {
       btn.addEventListener('click', () => {
         selectedBuildingType = btn.dataset.btype as typeof selectedBuildingType;

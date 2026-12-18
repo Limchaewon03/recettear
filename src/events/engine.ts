@@ -21,12 +21,16 @@ export function rollMonthlyEvent(state: GameState, data: GameDataBundle, isTutor
     const scaleBonus = Math.min(0.15, (state.cycle - 1) * 0.03 + state.businesses.length * 0.02);
     const prob = Math.min(0.65, ((b.antagonistProbAfterCooldown ?? 0.11) + scaleBonus) * freqMul);
     if (Math.random() < prob) {
-      const candidates = data.antagonists.filter(
-        (a) =>
-          state.month >= a.trigger.minMonth &&
-          state.cycle >= a.trigger.minCycle &&
-          state.month >= (state.antagonistCooldowns?.[a.id] ?? 0)
-      );
+      const hasFactory = state.businesses.some((bz) => bz.factories > 0);
+      const candidates = data.antagonists.filter((a) => {
+        if (state.month < a.trigger.minMonth) return false;
+        if (state.cycle < a.trigger.minCycle) return false;
+        if (state.month < (state.antagonistCooldowns?.[a.id] ?? 0)) return false;
+        // 이지(공장 폭파) 및 프랑(원단 매점매석)은 실제 가동 중인 공장이 있을 때만 등장
+        if (a.id === 'ant_leezy' && !hasFactory) return false;
+        if (a.id === 'ant_fran' && !hasFactory) return false;
+        return true;
+      });
       if (candidates.length > 0) {
         // 상황 반응형 가중치 선택 및 등장 이유 기록
         const picked = candidates[Math.floor(Math.random() * candidates.length)];

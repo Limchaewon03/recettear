@@ -69,6 +69,7 @@ export function sellStock(
   const fee = Math.round(gross * (balance.stockCommissionRate * commMul + balance.stockTaxRate));
   const netProceeds = gross - fee;
 
+  const profitRate = holding.avgPrice > 0 ? (stock.price - holding.avgPrice) / holding.avgPrice : 0;
   state.corpCash += netProceeds;
   holding.shares -= shares;
   if (holding.shares === 0) {
@@ -78,8 +79,16 @@ export function sellStock(
   if (shares >= 1000) {
     stock.price = Math.max(1000, Math.round(stock.price * 0.98));
   }
+  // 수익 익절 시 자연 스트레스 해소 & 기분 상승
+  let reliefNote = '';
+  if (profitRate >= 0.15 && gross >= 100_000_000) {
+    const sDrop = profitRate >= 0.4 ? 10 : 5;
+    state.player.stress = Math.max(0, state.player.stress - sDrop);
+    state.player.mood = Math.min(100, state.player.mood + 4);
+    reliefNote = ` · 익절 성취감(스트레스 -${sDrop})`;
+  }
 
-  const msg = `💰 [${stock.name}] ${shares.toLocaleString()}주 매도 (+${formatKRW(netProceeds)}, 세금/수수료 차감)`;
+  const msg = `💰 [${stock.name}] ${shares.toLocaleString()}주 매도 (+${formatKRW(netProceeds)}, 세금/수수료 차감${reliefNote})`;
   state.logs.unshift({ month: state.month, text: msg, type: 'good' });
   return { ok: true, msg };
 }
@@ -134,7 +143,9 @@ export function launchPlayerIPO(state: GameState, balance: BalanceData): { ok: b
     candles: [{ month: state.month, open: val.offerPrice, high: Math.round(val.offerPrice * 1.03), low: Math.round(val.offerPrice * 0.97), close: val.offerPrice }],
   });
 
-  const msg = `🔔 [IPO 상장 성공!] 공모가 ${val.offerPrice.toLocaleString()}원, 공모자금 ${formatKRW(val.proceeds)} 유입!`;
+  state.player.stress = Math.max(0, state.player.stress - 15);
+  state.player.mood = Math.min(100, state.player.mood + 12);
+  const msg = `🔔 [IPO 상장 성공!] 공모가 ${val.offerPrice.toLocaleString()}원, 공모자금 ${formatKRW(val.proceeds)} 유입! (스트레스 -15, 기분 +12)`;
   state.logs.unshift({ month: state.month, text: msg, type: 'good' });
   return { ok: true, msg };
 }

@@ -85,6 +85,7 @@ export interface BusinessUnitState {
   lastBrandAdMonth?: number; // 마지막 브랜드 광고 캠페인 집행 월
   vipLockIn?: boolean; // 💎 VIP 충성고객 락인 (브랜드 상한 120, 하락 50% 완화, 최소 점유율 방어)
   autoThrottleProd?: boolean; // 📦 재고 과잉 시 자동 감산 (물류·보관료 폭발 방지)
+  lastProducedMonth?: number; // 마지막으로 실제 생산이 일어난 월 (사업부 자동 정렬 기준)
 }
 
 export interface StockCandle {
@@ -152,6 +153,7 @@ export interface CompetitorState {
   marketShare: number;
   stockId: string;
   logo?: string;
+  isStartup?: boolean; // 독점 시 등장하는 신생 도전자 기업 여부
   lastAction: string;
   acquiredByPlayer?: boolean;
   bankrupt?: boolean; // 파산 유도 상태 (시장 점유율 0%, 즉시 흡수합병 가능)
@@ -201,6 +203,8 @@ export interface GameState {
   player: PlayerStatus;
   businesses: BusinessUnitState[];
   competitors?: CompetitorState[];
+  monopolyMonths?: Record<string, number>; // 업종별 독점 유지 개월 수 (신생 도전자 출범 트리거)
+  lastStartupSpawned?: { id: string; name: string; industryId: string; sector: string; logo: string; month: number } | null;
   stocks: StockState[];
   holdings: StockHolding[];
   marginLoan: number; // 주식 담보대출 잔액

@@ -36,7 +36,9 @@ export function acquireCompetitor(
     biz.brand = Math.min(bCap, Number((biz.brand + 10).toFixed(1)));
   }
   state.player.reputation = Math.min(100, state.player.reputation + 6);
-  const msg = `👑 [경영권 장악!] ${comp.name}을(를) 자회사로 편입했습니다! (현금 배당 +${formatKRW(cashBonus)}, 브랜드 +10, 매월 이익 40% 배당)`;
+  state.player.stress = Math.max(0, state.player.stress - 10);
+  state.player.mood = Math.min(100, state.player.mood + 8);
+  const msg = `👑 [경영권 장악!] ${comp.name}을(를) 자회사로 편입했습니다! (현금 배당 +${formatKRW(cashBonus)}, 브랜드 +10, 스트레스 -10)`;
   addLog(state, msg, 'good');
   return { ok: true, msg };
 }
@@ -84,6 +86,12 @@ export function bankruptCompetitor(
   const comp = (state.competitors ?? []).find((c) => c.id === compId);
   if (!comp) return { ok: false, msg: '경쟁사를 찾을 수 없습니다.' };
   if (comp.mergedByPlayer) return { ok: false, msg: '이미 완전 합병된 기업입니다.' };
+  if (comp.isStartup) {
+    return {
+      ok: false,
+      msg: `🛡️ 신생 스타트업 '${comp.name}'은(는) 벤처캐피탈(VC)의 자금 지원으로 파산 유도가 통하지 않습니다! 지분 75%를 매집해 완전 흡수합병하세요.`,
+    };
+  }
   if (comp.bankrupt) return { ok: false, msg: '이미 파산 상태입니다. 완전 흡수합병을 진행하세요!' };
   const stake = getCompetitorStakePct(state, comp, balance);
   if (stake < 51) return { ok: false, msg: `파산 유도는 지분 51% 이상이 필요합니다. (현재 ${stake}%)` };
@@ -142,8 +150,10 @@ export function mergeCompetitor(
   // 보유 주식 상장폐지 정산 (보유분 장부가 회수하지 않고 자산 통합 처리 — 보유목록에서 정리)
   state.holdings = state.holdings.filter((h) => h.stockId !== comp.stockId);
   state.player.reputation = Math.min(100, state.player.reputation + 8);
+  state.player.stress = Math.max(0, state.player.stress - 18);
+  state.player.mood = Math.min(100, state.player.mood + 12);
 
-  const msg = `🏆 [완전 흡수합병!] ${comp.name}이(가) 시장에서 완전히 퇴출되고 점유율·기술력(품질+8·브랜드+8)·잔여현금(${formatKRW(remainCash)})을 흡수했습니다!`;
+  const msg = `🏆 [완전 흡수합병!] ${comp.name}이(가) 시장에서 완전히 퇴출되고 점유율·기술력(품질+8·브랜드+8)·잔여현금(${formatKRW(remainCash)})을 흡수했습니다! (스트레스 -18)`;
   addLog(state, msg, 'good');
   return { ok: true, msg };
 }
@@ -214,6 +224,18 @@ export function simulateCompetitorsMonth(state: GameState, compAggroMul = 1.0, _
         comp.lastAction = '안정적 내실 경영 중';
       }
     }
+
+    // 신생 도전자 기업 전용 보정: 빠른 품질/브랜드 복구력 + 벤처캐피탈(VC) 긴급 수혈로 파산 면역
+    if (comp.isStartup) {
+      if (comp.quality < 95) comp.quality = Math.min(95, Number((comp.quality + 1.5).toFixed(1)));
+      if (comp.brand < 95) comp.brand = Math.min(95, Number((comp.brand + 1.5).toFixed(1)));
+      if (comp.cash < 500_000_000) {
+        comp.cash += 2_000_000_000;
+        comp.bankrupt = false;
+        comp.lastAction = '💼 벤처캐피탈(VC) 긴급 투자 20억 원 유치! (파산 방어)';
+        addLog(state, `💼 [VC 긴급 투자!] 신생 스타트업 '${comp.name}'이(가) 20억 원을 수혈받아 파산 위기를 넘겼습니다!`, 'warn');
+      }
+    }
   }
 
   // 업종별 상대 경쟁력 기반 점유율 재분배 (가격대·품질·브랜드 동일 공식 적용)
@@ -264,6 +286,25 @@ export function simulateCompetitorsMonth(state: GameState, compAggroMul = 1.0, _
     });
   }
 
+  // 업종 독점 감지: 기존 경쟁사가 모두 퇴출(완전 합병·파산·자회사)되어 12개월 이상 독점 시 신생 도전자 기업(업종당 최대 2곳) 순차 출범!
+  if (!state.monopolyMonths) state.monopolyMonths = {};
+  for (const indId of ['electronics', 'food', 'apparel']) {
+    const indComps = state.competitors.filter((c) => c.industryId === indId);
+    const activeComps = indComps.filter((c) => !c.mergedByPlayer && !c.bankrupt && !c.acquiredByPlayer);
+    const hasDefeatedSome = indComps.some((c) => c.mergedByPlayer || c.bankrupt || c.acquiredByPlayer);
+    if (activeComps.length === 0 && hasDefeatedSome) {
+      state.monopolyMonths[indId] = (state.monopolyMonths[indId] ?? 0) + 1;
+      if (state.monopolyMonths[indId] >= 12 && Math.random() < 0.20) {
+        const spawned = spawnStartupForIndustry(state, indId);
+        if (spawned) {
+          state.monopolyMonths[indId] = 0;
+        }
+      }
+    } else {
+      state.monopolyMonths[indId] = 0;
+    }
+  }
+
   // 분기(3개월)마다 시장 요약 리포트 1줄
   if (state.month > 0 && state.month % 3 === 0) {
     const top = [...state.competitors].sort((a, b) => b.marketShare - a.marketShare)[0];
@@ -275,6 +316,165 @@ export function simulateCompetitorsMonth(state: GameState, compAggroMul = 1.0, _
       });
     }
   }
+}
+
+interface StartupTemplate {
+  id: string;
+  name: string;
+  industryId: 'electronics' | 'food' | 'apparel';
+  sector: string;
+  personality: '공격적' | '보수적' | '모방형';
+  stockId: string;
+  logo: string;
+  baseStockPrice: number;
+  volatility: number;
+  tagline: string;
+}
+
+/** 독점 시 업종별 최대 2개사씩 순차 출범하는 신생 도전자 기업 풀 */
+export const STARTUP_COMPETITOR_POOL: StartupTemplate[] = [
+  {
+    id: 'comp_startup_1',
+    name: '기철아이언',
+    industryId: 'electronics',
+    sector: '전자기기',
+    personality: '공격적',
+    stockId: 'STK_NEW_1',
+    logo: '/images/characters/기철아이언_경쟁사1.png',
+    baseStockPrice: 48000,
+    volatility: 0.14,
+    tagline: '초저가 가성비로 전자기기 독점을 깨뜨리러 온 신생 도전자',
+  },
+  {
+    id: 'comp_startup_3',
+    name: '퀀텀 랩스',
+    industryId: 'electronics',
+    sector: '전자기기',
+    personality: '보수적',
+    stockId: 'STK_NEW_3',
+    logo: '/images/characters/퀀텀 랩스_경쟁사3.png',
+    baseStockPrice: 62000,
+    volatility: 0.15,
+    tagline: '차세대 초고품질 R&D 기술로 무장한 AI 로봇 연구소',
+  },
+  {
+    id: 'comp_startup_2',
+    name: '뽀롱뽀롱식품',
+    industryId: 'food',
+    sector: '프리미엄 식품',
+    personality: '모방형',
+    stockId: 'STK_NEW_2',
+    logo: '/images/characters/뽀롱뽀롱식품_경쟁사2.png',
+    baseStockPrice: 36000,
+    volatility: 0.11,
+    tagline: '온 가족 입맛을 사로잡는 신흥 밀키트 강자',
+  },
+  {
+    id: 'comp_startup_4',
+    name: '명탐정키친',
+    industryId: 'food',
+    sector: '프리미엄 식품',
+    personality: '보수적',
+    stockId: 'STK_NEW_4',
+    logo: '/images/characters/명탐정키친_경쟁사4.png',
+    baseStockPrice: 44000,
+    volatility: 0.12,
+    tagline: '완벽한 레시피 추리로 미식 시장을 뒤흔드는 신생 브랜드',
+  },
+  {
+    id: 'comp_startup_5',
+    name: '린쟈오의푸',
+    industryId: 'apparel',
+    sector: '패션·의류',
+    personality: '모방형',
+    stockId: 'STK_NEW_5',
+    logo: '/images/characters/린쟈오의푸_경쟁사5.png',
+    baseStockPrice: 42000,
+    volatility: 0.13,
+    tagline: '화려한 동양풍 하이엔드 디자인으로 떠오른 신예 패션하우스',
+  },
+  {
+    id: 'comp_startup_6',
+    name: '알몸의미학',
+    industryId: 'apparel',
+    sector: '패션·의류',
+    personality: '공격적',
+    stockId: 'STK_NEW_6',
+    logo: '/images/characters/알몸의미학_경쟁사6.png',
+    baseStockPrice: 32000,
+    volatility: 0.16,
+    tagline: '파격적인 미니멀리즘과 초저가로 시장을 뒤집는 괴짜 브랜드',
+  },
+];
+
+export function spawnStartupForIndustry(state: GameState, industryId: string): CompetitorState | null {
+  if (!Array.isArray(state.competitors)) state.competitors = [];
+  const existingIds = new Set(state.competitors.map((c) => c.id));
+  const tpl = STARTUP_COMPETITOR_POOL.find((t) => t.industryId === industryId && !existingIds.has(t.id));
+  if (!tpl) return null;
+
+  const basePriceMap: Record<string, number> = { apparel: 65000, electronics: 280000, food: 32000 };
+  const pBiz = state.businesses.find((b) => b.industryId === industryId);
+  const refPrice = pBiz?.sellingPrice ?? basePriceMap[industryId] ?? 65000;
+  const startPrice = Math.max(5000, Math.round((refPrice * (tpl.personality === '공격적' ? 0.85 : 0.92)) / 1000) * 1000);
+  const startQual = Math.min(95, Math.max(68, Math.round((pBiz?.quality ?? 70) - (tpl.personality === '보수적' ? 2 : 5))));
+  const startBrand = 50;
+
+  const newComp: CompetitorState = {
+    id: tpl.id,
+    name: tpl.name,
+    industryId: tpl.industryId,
+    personality: tpl.personality,
+    price: startPrice,
+    quality: startQual,
+    brand: startBrand,
+    cash: 5_000_000_000,
+    marketShare: 22,
+    stockId: tpl.stockId,
+    logo: tpl.logo,
+    isStartup: true,
+    lastAction: `🆕 ${tpl.tagline}`,
+  };
+  state.competitors.push(newComp);
+
+  // 주식 시장 신규 IPO 자동 상장 (동일 프로필 로고 연동)
+  if (!state.stocks.some((s) => s.id === tpl.stockId)) {
+    const p = tpl.baseStockPrice;
+    state.stocks.push({
+      id: tpl.stockId,
+      name: tpl.name,
+      sector: tpl.sector,
+      price: p,
+      prevPrice: p,
+      volatility: tpl.volatility,
+      antHype: 55,
+      logo: tpl.logo,
+      candles: [
+        {
+          month: state.month,
+          open: p,
+          high: Math.round(p * 1.04),
+          low: Math.round(p * 0.96),
+          close: p,
+        },
+      ],
+    });
+  }
+
+  state.lastStartupSpawned = {
+    id: newComp.id,
+    name: newComp.name,
+    industryId: newComp.industryId,
+    sector: tpl.sector,
+    logo: tpl.logo,
+    month: state.month,
+  };
+  addLog(
+    state,
+    `🚀 [신규 기업!] ${tpl.sector} 독점 시장을 노리고 신생 스타트업 '${tpl.name}'이(가) 출범했습니다! (주식 시장 신규 상장)`,
+    'danger'
+  );
+  return newComp;
 }
 
 export function simulateBigCorpMonth(state: GameState, compAggroMul = 1.0): void {

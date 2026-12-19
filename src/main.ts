@@ -460,6 +460,12 @@ function advanceTurns(months: number): void {
       }
     }
 
+    if (state.lastStartupSpawned && state.lastStartupSpawned.month === state.month && state.phase === 'playing') {
+      const sp = state.lastStartupSpawned;
+      showTierToast(`🚀 [신규 기업!] ${sp.sector} 독점 시장을 노리고 신생 스타트업 '${sp.name}'이(가) 출범했습니다! (주식 시장 신규 상장)`);
+      break;
+    }
+
     if (
       state.month > 0 &&
       state.month % 10 === 0 &&
@@ -1524,6 +1530,7 @@ function renderTabContent(): string {
                   <div style="font-size:12px;line-height:1.5;">
                     <div style="font-size:14px;font-weight:800;">
                       ${c.mergedByPlayer ? '🏆' : c.bankrupt ? '🔥' : c.acquiredByPlayer ? '👑' : pIcon} ${c.name} <span style="font-size:11px;color:var(--muted);">(${indName})</span>
+                      ${c.isStartup && !c.mergedByPlayer ? '<span style="margin-left:4px;font-size:10px;padding:2px 6px;border-radius:999px;background:#0ea5e9;color:#fff;">🆕 신생 도전자</span>' : ''}
                       ${statusBadge}
                     </div>
                     <div>보유 현금: <b>${formatKRW(c.cash)}</b> · 가격: <b>${formatUnitKRW(c.price)}</b> ${arrow(pDiff, true)}</div>
@@ -1660,7 +1667,8 @@ function renderTabContent(): string {
                     infoUnlocked
                       ? `<div>
                           <div>평균 품질 <b>${avgQual}</b> · 브랜드 <b>${avgBrand}</b></div>
-                          <div style="font-size:11px;color:var(--muted);">${hasStake ? '지분 5%+ 보유 공개' : `${state.month - (surveyMonth ?? 0)}개월 전 조사`} ${avgQual < 60 ? '· <b style="color:var(--accent);">💡 빈틈 기회</b>' : ''}</div>
+                          <div style="font-size:11px;margin-top:2px;">월 시장 규모 <b>${formatKRW(ind.baseMonthlyDemand * avgPrice)}</b> · 개당 마진 <b>+${formatUnitKRW(Math.max(0, avgPrice - getMaterialPrice(state, ind)))}</b></div>
+                          <div style="font-size:11px;color:var(--muted);margin-top:2px;">${hasStake ? '지분 5%+ 보유 공개' : `${state.month - (surveyMonth ?? 0)}개월 전 조사`} ${avgQual < 60 ? '· <b style="color:var(--accent);">💡 빈틈 기회</b>' : ''}</div>
                         </div>`
                       : `<div title="시장조사(3,000만 원)를 진행하거나 해당 업종 경쟁사 지분을 5% 이상 보유하면 상세 품질·브랜드 정보가 공개됩니다." style="color:var(--muted);cursor:help;">
                           🔒 상세 정보 잠김 <span style="font-size:11px;">(ⓘ)</span>
@@ -1699,10 +1707,24 @@ function renderTabContent(): string {
       </div>
     `;
 
-    const activeWithData = data.industries.filter((i) => {
-      const b = state.businesses.find((x) => x.industryId === i.id);
-      return !!b && (b.factories > 0 || b.materialStock > 0 || b.productStock > 0 || b.lastMonthRevenue > 0);
-    });
+    const activeWithData = data.industries
+      .filter((i) => {
+        const b = state.businesses.find((x) => x.industryId === i.id);
+        return !!b && (b.factories > 0 || b.materialStock > 0 || b.productStock > 0 || b.lastMonthRevenue > 0);
+      })
+      .sort((a, b) => {
+        const ba = state.businesses.find((x) => x.industryId === a.id);
+        const bb = state.businesses.find((x) => x.industryId === b.id);
+        // 1순위: 원자재 보유량 내림차순
+        const matDiff = (bb?.materialStock ?? 0) - (ba?.materialStock ?? 0);
+        if (matDiff !== 0) return matDiff;
+        // 2순위: 원자재가 동률(예: 생산으로 모두 0개)이면 가장 최근에 생산했던 업종 우선
+        const lastProdMonthDiff = (bb?.lastProducedMonth ?? -1) - (ba?.lastProducedMonth ?? -1);
+        if (lastProdMonthDiff !== 0) return lastProdMonthDiff;
+        const prodDiff = (bb?.lastMonthProduced ?? 0) - (ba?.lastMonthProduced ?? 0);
+        if (prodDiff !== 0) return prodDiff;
+        return (bb?.factories ?? 0) - (ba?.factories ?? 0);
+      });
     const activeIndustries = activeWithData.length > 0 ? activeWithData : [ind];
 
     const flowDur = state.speed >= 4 ? '0.5s' : state.speed >= 2 ? '0.9s' : state.speed >= 1 ? '1.4s' : '2.4s';
@@ -1834,7 +1856,7 @@ function renderTabContent(): string {
                 <div style="color:var(--muted);margin-bottom:8px;">${selDef.desc}<br/>월 유지비: ${formatKRW(selDef.monthlyMaint * selB.level)}</div>
                 ${
                   selB.type === 'factory'
-                    ? `<div style="margin-bottom:10px;padding:10px;background:var(--panel);border:1px solid var(--panel-border);border-radius:10px;">
+                    ? `<div id="factory-recipe-box" style="margin-bottom:10px;padding:10px;background:var(--panel);border:1px solid var(--panel-border);border-radius:10px;">
                         <div style="font-weight:700;margin-bottom:8px;">📘 제조업 가이드 — 생산 품목 선택</div>
                         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
                           ${data.industries
@@ -1898,7 +1920,10 @@ function renderTabContent(): string {
           return `
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <h3 style="margin:0;">🏭 ${cInd.name} (${cInd.productName}) 사업부 (시장 점유율 ${cBiz.marketShare}% · 경쟁사 합계 ${(100 - cBiz.marketShare).toFixed(1)}%)</h3>
+          <h3 style="margin:0;display:flex;align-items:center;gap:7px;">
+            <img src="${encodeURI(cInd.productIcon)}" alt="${cInd.productName}" style="width:22px;height:22px;object-fit:contain;" />
+            <span>${cInd.name} (${cInd.productName}) 사업부 (시장 점유율 ${cBiz.marketShare}% · 경쟁사 합계 ${(100 - cBiz.marketShare).toFixed(1)}%)</span>
+          </h3>
           <div style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);">
             <span>12개월 매출 추이</span>
             <canvas class="biz-sparkline" data-ind="${cInd.id}" width="120" height="32" style="background:var(--soft-bg);border-radius:6px;"></canvas>
@@ -2186,7 +2211,7 @@ function renderTabContent(): string {
                       ${renderStockLogo(s, 28)}
                       <div style="min-width:0;">
                         <div style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.name}</div>
-                        <div style="font-size:11px;color:var(--muted);">${s.sector}${linkedComp ? (linkedComp.acquiredByPlayer ? ' · <b style="color:var(--success)">👑 자회사</b>' : ` · <span style="color:var(--accent)">경쟁사 ${compStake}%</span>`) : ''}</div>
+                        <div style="font-size:11px;color:var(--muted);">${s.sector}${linkedComp ? (linkedComp.acquiredByPlayer ? ' · <b style="color:var(--success)">👑 자회사</b>' : ` · <span style="color:var(--accent)">${linkedComp.isStartup ? '🆕 신생 경쟁사' : '경쟁사'} ${compStake}%</span>`) : ''}</div>
                       </div>
                     </div>
                     <span style="font-size:13px;font-weight:700;text-align:right;">${s.price.toLocaleString()}</span>
@@ -2370,15 +2395,43 @@ function renderTutorialOverlay(): string {
 
   return `
     <div id="tut-spotlight-ring" style="position:fixed;z-index:131;pointer-events:none;border-radius:10px;border:3px solid var(--accent);box-shadow:0 0 0 9999px rgba(0,0,0,0.65);transition:all 0.3s ease;display:none;"></div>
-    <div id="tut-box-wrap" style="position:fixed;bottom:24px;right:24px;z-index:135;width:min(360px,92vw);pointer-events:auto;">
+    <div id="tut-box-wrap" style="position:fixed;bottom:24px;right:24px;z-index:135;width:min(${step.previewImages?.length ? 440 : 360}px,92vw);pointer-events:auto;">
       <div class="vn-box" style="padding:16px 18px;border:2px solid var(--accent);box-shadow:0 12px 36px rgba(0,0,0,0.45);">
         <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:10px;">
           <img src="/images/characters/티어.png" style="width:52px;height:52px;border-radius:10px;object-fit:contain;background:var(--soft-bg);flex-shrink:0;" />
-          <div>
+          <div style="min-width:0;flex:1;">
             ${step.chapter ? `<div style="font-size:11px;color:var(--accent);font-weight:700;">${step.chapter}</div>` : ''}
-            <div class="vn-speaker" style="margin-bottom:4px;font-size:12px;">🎓 ${step.title} (${step.step}/${data.tutorial.length})</div>
+            <div class="vn-speaker" style="margin-bottom:4px;font-size:12px;">🎓 ${step.title} (${(tutorialStepIdx ?? 0) + 1}/${data.tutorial.length})</div>
             <div style="font-size:13px;line-height:1.5;white-space:pre-line;">"${step.text}"</div>
-            ${step.detail ? `<details style="margin-top:4px;font-size:11px;color:var(--muted);"><summary style="cursor:pointer;">자세히 보기</summary><div style="margin-top:4px;">${step.detail}</div></details>` : ''}
+            ${
+              step.stepBadges?.length
+                ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:8px;">
+                    ${step.stepBadges
+                      .map(
+                        (b, idx) =>
+                          `<span style="font-size:10.5px;font-weight:800;padding:3px 7px;border-radius:999px;background:var(--soft-blue);color:var(--accent);">${b}</span>${
+                            idx < step.stepBadges!.length - 1 ? '<span style="font-size:11px;color:var(--muted);">→</span>' : ''
+                          }`
+                      )
+                      .join('')}
+                  </div>`
+                : ''
+            }
+            ${
+              step.previewImages?.length
+                ? `<div style="display:grid;grid-template-columns:repeat(${Math.min(2, step.previewImages.length)},1fr);gap:8px;margin-top:10px;">
+                    ${step.previewImages
+                      .map(
+                        (p) => `<div style="background:var(--soft-bg);border:1px solid var(--panel-border);border-radius:10px;padding:6px;text-align:center;">
+                          <img src="${encodeURI(p.src)}" alt="${p.caption}" style="width:100%;height:${p.silhouette ? '86px' : '78px'};object-fit:${p.silhouette ? 'contain' : 'cover'};border-radius:6px;${p.silhouette ? 'filter:brightness(0) contrast(1.2);opacity:0.86;' : ''}" />
+                          <div style="font-size:10.5px;font-weight:700;color:var(--muted);margin-top:4px;">${p.caption}</div>
+                        </div>`
+                      )
+                      .join('')}
+                  </div>`
+                : ''
+            }
+            ${step.detail ? `<details style="margin-top:6px;font-size:11px;color:var(--muted);"><summary style="cursor:pointer;">자세히 보기</summary><div style="margin-top:4px;">${step.detail}</div></details>` : ''}
             ${!showNextBtn && step.hintIfIdle ? `<div style="font-size:11px;color:var(--accent);margin-top:4px;font-weight:700;">👆 ${step.hintIfIdle}</div>` : ''}
           </div>
         </div>
@@ -3014,7 +3067,7 @@ function renderPortModal(): string {
                   <div>
                     <b>${ind.materialName}</b> → ${ind.productName}
                     <div style="font-size:11px;color:var(--muted);">보유 ${biz ? biz.materialStock.toLocaleString() : 0}개 · 시세 ${formatUnitKRW(price)}/개 <span style="color:${diffPct > 0 ? 'var(--danger)' : 'var(--accent)'};">(${diffPct >= 0 ? '▲' : '▼'}${Math.abs(diffPct)}%)</span></div>
-                    <div style="font-size:11px;color:var(--success);">기준 판매가 대비 예상 마진 약 ${marginPct}%</div>
+                    <div style="font-size:11px;color:var(--success);">기준 판매가 대비 예상 마진 약 ${marginPct}% (개당 +${formatUnitKRW(Math.max(0, ind.baseMarketPrice - price))})</div>
                   </div>
                 </div>
                 <button class="btn-buy-mat primary" data-ind="${ind.id}">1,000개 매입 (${formatKRW(cost1000)})</button>
@@ -4210,6 +4263,7 @@ function renderPlaying(): void {
               }
             }
             lastPlacedUndo = { indId: gridBiz.industryId, buildingId: res.msg, month: state.month, cost: def.cost };
+            selectedGridBuildingId = res.msg;
             advanceTutorialIf('grid_placed');
           }
           saveGame(state);
@@ -4254,6 +4308,7 @@ function renderPlaying(): void {
           const res = placeBuildingOnGrid(state, gridBiz, def, x, y);
           if (res.ok) {
             lastPlacedUndo = { indId: gridBiz.industryId, buildingId: res.msg, month: state.month, cost: def.cost };
+            selectedGridBuildingId = res.msg;
             advanceTutorialIf('grid_placed');
           }
           saveGame(state);
@@ -5470,6 +5525,13 @@ function syncStockMetadata(s: GameState): void {
       st.name = seed.name;
       st.sector = seed.sector;
       if (seed.logo) st.logo = seed.logo;
+    }
+  }
+  for (const c of s.competitors ?? []) {
+    const cSeed = data.competitors.find((x) => x.id === c.id);
+    if (cSeed) {
+      c.name = cSeed.name;
+      if (cSeed.logo) c.logo = cSeed.logo;
     }
   }
 }

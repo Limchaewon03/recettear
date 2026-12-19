@@ -246,6 +246,8 @@ export interface TutorialStepData {
   allowManualNext?: boolean;
   advanceOn?: string | null;
   hintIfIdle?: string;
+  stepBadges?: string[];
+  previewImages?: { src: string; caption: string; silhouette?: boolean }[];
 }
 
 export interface HintData {

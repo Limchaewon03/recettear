@@ -149,12 +149,26 @@ export function advanceOneMonth(
   const operatingProfit = revenue - cogs - operatingExpense;
   state.corpCash -= balance.monthlyCorpMaintenance;
 
-  // 경영 규모·적자 여부에 따른 스트레스 압박 + 자연 회복 (술 마시기 활용 유도)
+  // 경영 규모·적자 여부에 따른 스트레스 압박 + 플레이 성과에 따른 자연 해소
   const totalFactories = state.businesses.reduce((s, b) => s + b.factories, 0);
-  const workloadStress = (operatingProfit < 0 ? 3 : 0) + (totalFactories >= 4 ? 2 : totalFactories >= 2 ? 1 : 0);
-  const recov = balance.stressNaturalRecoveryPerMonth ?? 2;
-  state.player.stress = Math.max(0, Math.min(100, state.player.stress + workloadStress - recov));
-  const targetMood = Math.max(15, Math.min(95, Math.round(50 + (state.player.reputation - 50) * 0.35 - (state.player.stress - 50) * 0.45 + (operatingProfit > 0 ? 8 : -8))));
+  const diffStressMul = diffPreset?.stressMul ?? 1.0;
+  const rawWorkload = (operatingProfit < 0 ? 3 : 0) + (totalFactories >= 4 ? 2 : totalFactories >= 2 ? 1 : 0);
+  const workloadStress = Math.round(rawWorkload * diffStressMul);
+  const recov = balance.stressNaturalRecoveryPerMonth ?? 3;
+  const profitRelief = operatingProfit > 0 ? 2 : 0; // 흑자 경영 성취감
+  const moodRelief = state.player.mood >= 70 ? 2 : 0; // 높은 기분 유지
+  const boomRelief = state.economy?.phase === 'boom' ? 1 : 0; // 호황기 심리적 여유
+  const avgMorale =
+    state.businesses.length > 0
+      ? state.businesses.reduce((s, b) => s + b.employeeMorale, 0) / state.businesses.length
+      : 65;
+  const moraleRelief = avgMorale >= 75 ? 2 : 0; // 직원 사기가 높으면 경영 안정감
+  const repRelief = state.player.reputation >= 70 ? 1 : 0; // 고평판 신뢰도
+  const npcRelief = Math.min(3, (state.hiredNpcs ?? []).length); // 조력자(임원진) 영입으로 업무 분담
+  const wealthRelief = state.personalCash >= 10_000_000 ? 1 : 0; // 개인 자금 여유
+  const totalRelief = recov + profitRelief + moodRelief + boomRelief + moraleRelief + repRelief + npcRelief + wealthRelief;
+  state.player.stress = Math.max(0, Math.min(100, state.player.stress + workloadStress - totalRelief));
+  const targetMood = Math.max(15, Math.min(95, Math.round(50 + (state.player.reputation - 50) * 0.35 - (state.player.stress - 50) * 0.45 + (operatingProfit > 0 ? 10 : -8))));
   if (state.player.mood < targetMood) state.player.mood = Math.min(targetMood, state.player.mood + 3);
   else if (state.player.mood > targetMood) state.player.mood = Math.max(targetMood, state.player.mood - 2);
 
@@ -175,8 +189,8 @@ export function advanceOneMonth(
     state.personalCash -= livingCost;
   } else {
     state.personalCash = 0;
-    state.player.stress = Math.min(100, state.player.stress + 3);
-    state.player.mood = Math.max(0, state.player.mood - 2);
+    state.player.stress = Math.min(100, state.player.stress + 1);
+    state.player.mood = Math.max(0, state.player.mood - 1);
   }
 
   // 아타호 퇴사 조건: 직원 사기가 30% 미만으로 떨어지면 실망하고 이탈
@@ -239,7 +253,9 @@ export function advanceOneMonth(
     if (curAssets >= ms.target) {
       state.corpCash += ms.reward;
       state.player.reputation = Math.min(100, state.player.reputation + 8);
-      addLog(state, `🏆 [${ms.label} 마일스톤 달성!] 총자산(${formatKRW(curAssets)})이 목표(${formatKRW(ms.target)})를 돌파해 보너스 +${formatKRW(ms.reward)}!`, 'good');
+      state.player.stress = Math.max(0, state.player.stress - 15);
+      state.player.mood = Math.min(100, state.player.mood + 10);
+      addLog(state, `🏆 [${ms.label} 마일스톤 달성!] 총자산(${formatKRW(curAssets)})이 목표(${formatKRW(ms.target)})를 돌파해 보너스 +${formatKRW(ms.reward)}! (스트레스 -15, 기분 +10)`, 'good');
     } else {
       addLog(state, `⚠️ [${ms.label} 마일스톤 미달] 총자산(${formatKRW(curAssets)})이 목표(${formatKRW(ms.target)})에 미치지 못했습니다.`, 'warn');
     }

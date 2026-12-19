@@ -302,7 +302,8 @@ export function calcCompetitiveness(
   const gapWeight = myEval.tier === 'budget' ? 0.45 : myEval.tier === 'premium_weak' ? 1.25 : 0.85;
   const penalty = 1 + (0.008 * Math.min(0, qualityGap) + 0.007 * Math.min(0, brandGap)) * gapWeight;
   const bonus = 1 + 0.004 * Math.max(0, qualityGap) + 0.003 * Math.max(0, brandGap);
-  const gapMul = Math.max(0.35, Math.min(1.3, penalty * bonus));
+  const monopolyBoost = activeComps.length === 0 && comps.some((c) => c.mergedByPlayer) ? 1.25 : 1.0;
+  const gapMul = Math.max(0.35, Math.min(1.5, penalty * bonus * monopolyBoost));
   return { shareRatio, qualityGap, brandGap, gapMul, priceTier: myEval.tier };
 }
 
@@ -365,9 +366,9 @@ export function calcDynamicBrandAdCost(baseCost: number, brand: number): number 
 /** 고품질·고브랜드 유지비 (품질 50 초과 · 브랜드 30 초과 구간부터 월 유지비 누진 발생) */
 export function calcQualityBrandMaint(biz: BusinessUnitState): number {
   if (biz.factories <= 0 && biz.stores <= 0) return 0;
-  const scale = Math.max(1, biz.factories * 0.5);
-  const qCost = Math.max(0, biz.quality - 50) * 600_000;
-  const bCost = Math.max(0, biz.brand - 30) * 500_000;
+  const scale = Math.max(1, biz.factories * 0.45);
+  const qCost = Math.max(0, biz.quality - 50) * 400_000;
+  const bCost = Math.max(0, biz.brand - 30) * 350_000;
   return Math.round((qCost + bCost) * scale);
 }
 
@@ -522,9 +523,9 @@ export function simulateBusinessMonth(
   } else {
     biz.brand = Math.max(5, Number((biz.brand - 0.8 * brandDecayMul).toFixed(1)));
   }
-  // 꾸준히 브랜드 광고 캠페인을 집행하지 않으면 인지도 하락 (VIP 락인 시 하락 50% 완화)
+  // 꾸준히 브랜드 광고 캠페인(또는 월 3,000만 이상 마케팅 예산)을 집행하지 않으면 인지도 하락 (VIP 락인 시 하락 50% 완화)
   const monthsSinceAd = state.month - (biz.lastBrandAdMonth ?? 0);
-  if (monthsSinceAd >= 4 && state.month > 0) {
+  if (monthsSinceAd >= 4 && state.month > 0 && (biz.marketingBudgetMonthly ?? 0) < 30_000_000) {
     const neglectDecay = (monthsSinceAd >= 8 ? 1.8 : 1.0) * brandDecayMul;
     biz.brand = Math.max(5, Number((biz.brand - neglectDecay).toFixed(1)));
     if (biz.factories > 0 && state.month % 4 === 0) {
@@ -551,6 +552,7 @@ export function simulateBusinessMonth(
   biz.materialStock -= produced;
   biz.materialShortage = maxProd > 0 && produced < maxProd;
   biz.productStock += produced;
+  if (produced > 0) biz.lastProducedMonth = state.month;
   if (biz.materialShortage && state.month % 3 === 0) {
     addLog(state, `⚠️ [${industry.name}] ${industry.materialName} 재고가 부족해 생산이 줄었습니다. 항구(⚓)에서 매입하세요.`, 'warn');
   }

@@ -79,5 +79,34 @@
         "text": "거친 파도 위, 늙지 않는 육체와 끝없는 부활 속에서 루세트는 시간당 5,000원을 받으며 끝나지 않는 부채 상환 노역을 이어가게 되었다…"
       }
     ]
+  },
+  "prison": {
+    "id": "prison",
+    "title": "⚖️ 배드엔딩: 무기징역",
+    "subtitle": "금융당국 감시 100% — 죗값을 치루는법",
+    "tierDialogue": "금융당국 감시 게이지가 100%에 도달하여, 루세트는 중대 금융범죄 혐의로 무기징역을 선고받았습니다.",
+    "bonusText": "불법 수법은 감시 게이지를 급격히 높입니다. 합법적 자사주 매입과 투명 공시로 감시 수치를 관리하며 정정당당히 부채를 청산해 보세요.",
+    "scrollingNarration": "루세트는 자기가 무슨짓을 했는 지 몰랐습니다  뭐가 잘못된 건지도 몰랐겠죠.  그저 증권계좌에 찍힌 돈만 봤으니까요",
+    "finalCaption": "죗값을 치루는법",
+    "mangaPanels": [
+      { "image": "/images/endings/prison_1.png", "durationMs": 3200 },
+      {
+        "image": "/images/endings/prison_2.png",
+        "rightMiniCharacter": "/images/endings/tier_judge.png",
+        "hallAnnouncement": "판결을 시작하겠습니다.",
+        "durationMs": 4200
+      },
+      { "image": "/images/endings/prison_3.png", "durationMs": 3200 },
+      { "image": "/images/endings/prison_4.png", "durationMs": 3400 },
+      { "image": "/images/endings/prison_5.png", "durationMs": 3400 },
+      { "image": "/images/endings/prison_6.png", "durationMs": 3400 },
+      { "image": "/images/endings/prison_7.png", "durationMs": 3200 },
+      { "image": "/images/endings/prison_8.png", "durationMs": 3200 },
+      {
+        "image": "/images/endings/prison_9.png",
+        "finalCaption": "죗값을 치루는법",
+        "durationMs": 4800
+      }
+    ]
   }
 }

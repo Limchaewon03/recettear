@@ -15,7 +15,7 @@
     "id": "ch1_2",
     "chapter": "Chapter 1. 계약과 목표",
     "step": 2,
-    "targetSelector": "[data-tab='dashboard']",
+    "targetSelector": "#card-corp-cash",
     "title": "법인 자금 vs 개인 자금",
     "text": "100억 원은 법인 자금이라 사업·주식에만 쓸 수 있어. 개인 생활비로 빼돌리면 횡령으로 철컹철컹이야!",
     "detail": "대시보드에서 법인 자금, 누적 부채, 보유 주식, 이번 달 영업이익과 복리 페이스를 항상 확인하세요.",

@@ -1,6 +1,6 @@
 import { BalanceData, CompetitorSeedData, IndustryData, StockSeedData } from '../types/data';
 import { DifficultyId, GameState, MonthlyFinancialRecord } from '../types/game';
-import { processAutoProcurement, simulateBusinessMonth, syncRecipeBusinesses, updateMaterialPrices } from '../business/operations';
+import { getCeoConditionEffects, processAutoProcurement, simulateBusinessMonth, syncRecipeBusinesses, updateMaterialPrices } from '../business/operations';
 import { createInitialCompetitors, simulateBigCorpMonth, simulateCompetitorsMonth } from '../business/competitors';
 import { createInitialStocks, simulateStockMarketMonth } from '../stock/market';
 import { processMarginAndDividends } from '../stock/trading';
@@ -98,7 +98,12 @@ export function createInitialGameState(
   };
 }
 
-export function advanceOneMonth(state: GameState, balance: BalanceData, industries: IndustryData[] = []): void {
+export function advanceOneMonth(
+  state: GameState,
+  balance: BalanceData,
+  industries: IndustryData[] = [],
+  map?: string[][]
+): void {
   if (state.month >= state.maxMonths) {
     state.speed = 0;
     state.phase = 'ended';
@@ -127,21 +132,29 @@ export function advanceOneMonth(state: GameState, balance: BalanceData, industri
   for (const biz of state.businesses) {
     const ind = industries.find((i) => i.id === biz.industryId);
     if (!ind) continue;
-    const res = simulateBusinessMonth(state, biz, ind, opexMul, balance);
+    const res = simulateBusinessMonth(state, biz, ind, opexMul, balance, map);
     revenue += res.revenue;
     cogs += res.cogs;
     bizOpex += res.opex;
   }
 
   const bankInterest = processBankLoanMonth(state, balance);
-  const operatingExpense = balance.monthlyCorpMaintenance + procurementSalary + bizOpex + bankInterest;
+  const ceoEff = getCeoConditionEffects(state);
+  const burnoutCost = ceoEff.burnoutCost;
+  if (burnoutCost > 0) {
+    state.corpCash -= burnoutCost;
+    addLog(state, `🔥 [번아웃 경고!] 스트레스 90% 이상으로 긴급 수습·병원비 ${formatKRW(burnoutCost)}이 지출되었습니다! (술 마시기로 스트레스 해소 필요)`, 'danger');
+  }
+  const operatingExpense = balance.monthlyCorpMaintenance + procurementSalary + bizOpex + bankInterest + burnoutCost;
   const operatingProfit = revenue - cogs - operatingExpense;
   state.corpCash -= balance.monthlyCorpMaintenance;
 
-  // 스트레스 자연 회복 및 평판·스트레스 기반 기분 연동
+  // 경영 규모·적자 여부에 따른 스트레스 압박 + 자연 회복 (술 마시기 활용 유도)
+  const totalFactories = state.businesses.reduce((s, b) => s + b.factories, 0);
+  const workloadStress = (operatingProfit < 0 ? 3 : 0) + (totalFactories >= 4 ? 2 : totalFactories >= 2 ? 1 : 0);
   const recov = balance.stressNaturalRecoveryPerMonth ?? 2;
-  state.player.stress = Math.max(0, state.player.stress - recov);
-  const targetMood = Math.max(15, Math.min(95, Math.round(50 + (state.player.reputation - 50) * 0.3 - (state.player.stress - 50) * 0.4)));
+  state.player.stress = Math.max(0, Math.min(100, state.player.stress + workloadStress - recov));
+  const targetMood = Math.max(15, Math.min(95, Math.round(50 + (state.player.reputation - 50) * 0.35 - (state.player.stress - 50) * 0.45 + (operatingProfit > 0 ? 8 : -8))));
   if (state.player.mood < targetMood) state.player.mood = Math.min(targetMood, state.player.mood + 3);
   else if (state.player.mood > targetMood) state.player.mood = Math.max(targetMood, state.player.mood - 2);
 

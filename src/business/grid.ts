@@ -23,12 +23,16 @@ export function recomputeGridConnectivity(grid: GridBuilding[]): void {
   }
 }
 
-export function calcGridLogisticsBonus(grid?: GridBuilding[]): {
+export function calcGridLogisticsBonus(
+  grid?: GridBuilding[],
+  map?: string[][]
+): {
   materialCostMul: number;
   salesCapMul: number;
+  cityDemandMul: number;
   label: string;
 } {
-  if (!grid || grid.length === 0) return { materialCostMul: 1, salesCapMul: 1, label: '기본 물류' };
+  if (!grid || grid.length === 0) return { materialCostMul: 1, salesCapMul: 1, cityDemandMul: 1, label: '기본 물류' };
   const hubs = grid.filter((g) => g.type === 'material_hub' && g.connected);
   const factories = grid.filter((g) => g.type === 'factory' && g.connected);
   const stores = grid.filter((g) => g.type === 'store' && g.connected);
@@ -36,6 +40,7 @@ export function calcGridLogisticsBonus(grid?: GridBuilding[]): {
 
   let matMul = 1.0;
   let salesMul = 1.0;
+  let cityDemandMul = 1.0;
   const notes: string[] = [];
 
   if (hubs.length > 0 && factories.length > 0) {
@@ -62,9 +67,30 @@ export function calcGridLogisticsBonus(grid?: GridBuilding[]): {
     notes.push('물류창고(+5%)');
   }
 
+  // 도시 주거지(city) 인접 매장 보너스 (인접 시 판매 용량·수요 효율 대폭 상승)
+  if (stores.length > 0 && map && map.length > 0) {
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    let maxAdjCities = 0;
+    let cityAdjStoreCount = 0;
+    for (const s of stores) {
+      const adj = dirs.filter(([dx, dy]) => map[s.y + dy]?.[s.x + dx] === 'city').length;
+      if (adj > 0) {
+        cityAdjStoreCount += 1;
+        if (adj > maxAdjCities) maxAdjCities = adj;
+      }
+    }
+    if (cityAdjStoreCount > 0) {
+      const cityBoost = Math.min(0.45, 0.18 + (maxAdjCities >= 2 ? 0.07 : 0) + (cityAdjStoreCount - 1) * 0.06);
+      salesMul += cityBoost;
+      cityDemandMul += Number((cityBoost * 0.6).toFixed(2));
+      notes.push(`🏙️ 도심 상권 인접(매장 효율 +${Math.round(cityBoost * 100)}%)`);
+    }
+  }
+
   return {
     materialCostMul: matMul,
     salesCapMul: salesMul,
+    cityDemandMul,
     label: notes.length > 0 ? notes.join(' · ') : '기본 물류',
   };
 }
@@ -82,10 +108,10 @@ export function getEffectiveTileType(
   clearedForests: string[] | undefined,
   x: number,
   y: number
-): 'land' | 'sea' | 'forest' | 'port' {
+): 'land' | 'sea' | 'forest' | 'port' | 'road' | 'city' {
   const raw = map?.[y]?.[x] ?? 'land';
   if (raw === 'forest' && clearedForests?.includes(`${x},${y}`)) return 'land';
-  if (raw === 'sea' || raw === 'forest' || raw === 'port') return raw;
+  if (raw === 'sea' || raw === 'forest' || raw === 'port' || raw === 'road' || raw === 'city') return raw;
   return 'land';
 }
 
@@ -105,7 +131,9 @@ export function canPlaceBuildingAt(
   const tile = getEffectiveTileType(map, clearedForests, x, y);
   if (tile === 'sea') return { ok: false, reason: '바다 위에는 건물을 지을 수 없습니다.' };
   if (tile === 'port') return { ok: false, reason: '기존 항구입니다. 클릭해서 원자재를 매입하세요.' };
+  if (tile === 'city') return { ok: false, reason: '도시 주거지입니다. 인접한 회색 부지에 매장을 지으면 판매 효율이 올라갑니다!' };
   if (tile === 'forest') return { ok: false, reason: '숲 타일입니다. 선택 모드에서 먼저 벌목해 주세요.' };
+  if (tile === 'road') return { ok: true };
   const owned = purchasedLand ?? [];
   if (!owned.includes(`${x},${y}`) && x !== 5 && y !== 3) {
     return { ok: false, reason: '미매입 녹색 부지입니다. 선택 모드에서 부지를 먼저 매입하세요.' };

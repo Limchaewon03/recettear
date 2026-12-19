@@ -107,9 +107,78 @@ function getPrimaryBiz(state: GameState, fallback: BusinessUnitState): BusinessU
   return state.businesses.find((b) => !b.secondary) ?? fallback;
 }
 
-/** 원자재 시세 (항구 변동가). 판매 기준가의 60%를 넘지 않도록 상한을 둬서 항상 마진이 남게 한다. */
+export interface CeoConditionEffects {
+  prodMul: number;
+  rdProbDelta: number;
+  opexMul: number;
+  demandMul: number;
+  matCostMul: number;
+  moraleDelta: number;
+  burnoutCost: number;
+  isBurnout: boolean;
+  badges: { text: string; tone: 'good' | 'warn' | 'danger' }[];
+}
+
+/** 대표이사(루세트)의 기분·스트레스·평판에 따른 실제 경영 버프/디버프 계산 */
+export function getCeoConditionEffects(state: GameState): CeoConditionEffects {
+  const { mood, stress, reputation } = state.player;
+  let prodMul = 1.0;
+  let rdProbDelta = 0;
+  let opexMul = 1.0;
+  let demandMul = 1.0;
+  let matCostMul = 1.0;
+  let moraleDelta = 0;
+  let burnoutCost = 0;
+  const isBurnout = stress >= 90;
+  const badges: { text: string; tone: 'good' | 'warn' | 'danger' }[] = [];
+
+  // 1. 기분 (mood)
+  if (mood >= 80) {
+    prodMul *= 1.15;
+    rdProbDelta += 0.12;
+    badges.push({ text: '✨ 기분 최상: 생산 +15% · R&D +12%p', tone: 'good' });
+  } else if (mood < 30) {
+    prodMul *= 0.85;
+    rdProbDelta -= 0.12;
+    badges.push({ text: '😞 의욕 저하: 생산 -15% · R&D -12%p', tone: 'warn' });
+  }
+
+  // 2. 스트레스 (stress) — 90% 이상 번아웃!
+  if (stress >= 90) {
+    prodMul *= 0.75;
+    rdProbDelta -= 0.2;
+    moraleDelta -= 4;
+    burnoutCost = 80_000_000;
+    badges.push({ text: '🔥 번아웃! 생산 -25% · R&D -20%p · 월 8,000만 지출', tone: 'danger' });
+  } else if (stress >= 70) {
+    moraleDelta -= 3;
+    badges.push({ text: '⚠️ 과로 경고: 사기 -3/월 · 대응 -8%', tone: 'warn' });
+  } else if (stress <= 30) {
+    opexMul *= 0.92;
+    badges.push({ text: '🌿 쾌적 컨디션: 판관비 -8% · 대응 +5%', tone: 'good' });
+  }
+
+  // 3. 평판 (reputation)
+  if (reputation >= 70) {
+    demandMul *= 1.12;
+    matCostMul *= 0.92;
+    badges.push({ text: '🌟 명망 CEO: 수요 +12% · 원자재 -8%', tone: 'good' });
+  } else if (reputation < 30) {
+    demandMul *= 0.82;
+    moraleDelta -= 4;
+    badges.push({ text: '📉 불매 운동: 수요 -18% · 사기 -4/월', tone: 'danger' });
+  }
+
+  return { prodMul, rdProbDelta, opexMul, demandMul, matCostMul, moraleDelta, burnoutCost, isBurnout, badges };
+}
+
+/** 원자재 시세 (항구 변동가). 조력자 할인 및 고평판 우대 할인 반영 */
 export function getMaterialPrice(state: GameState, industry: IndustryData): number {
-  return state.materialPrices?.[industry.id] ?? industry.materialUnitCost;
+  const base = state.materialPrices?.[industry.id] ?? industry.materialUnitCost;
+  const hasBroker = state.hiredNpcs?.includes('npc_material_broker');
+  const repMul = state.player.reputation >= 70 ? 0.92 : 1.0;
+  const mul = (hasBroker ? 0.82 : 1.0) * repMul;
+  return mul < 1 ? Math.round((base * mul) / 10) * 10 : base;
 }
 
 export function updateMaterialPrices(state: GameState, industries: IndustryData[], balance?: BalanceData): void {
@@ -206,19 +275,23 @@ export function calcCompetitiveness(
   priceTier: 'budget' | 'mid' | 'premium_ok' | 'premium_weak';
 } {
   const comps = (state.competitors ?? []).filter((c) => c.industryId === industry.id);
-  // 경쟁사 지분 20% 이상 보유 시 시너지 보너스(+8% / 자회사 시 +15%)
+  // 경쟁사 지분 20% 이상 보유 시 시너지 보너스(+8% / 자회사 시 +15% / 완전합병 시 +20%)
   const stakeSynergy = comps.reduce((mul, c) => {
+    if (c.mergedByPlayer) return mul * 1.2;
     if (c.acquiredByPlayer) return mul * 1.15;
+    if (c.bankrupt) return mul;
     return getCompetitorStakePct(state, c, balance) >= 20 ? mul * 1.08 : mul;
   }, 1.0);
   const myEval = calcProductScore(biz.quality, biz.brand, biz.sellingPrice, industry.baseMarketPrice);
   const myScore = myEval.score * stakeSynergy;
-  const activeComps = comps.filter((c) => !c.acquiredByPlayer);
+  const activeComps = comps.filter((c) => !c.acquiredByPlayer && !c.bankrupt && !c.mergedByPlayer);
   const compScoreSum = activeComps.reduce(
     (sum, c) => sum + calcProductScore(c.quality, c.brand, c.price, industry.baseMarketPrice).score,
     0
   );
-  const shareRatio = myScore / Math.max(1, myScore + compScoreSum);
+  const rawShareRatio = myScore / Math.max(1, myScore + compScoreSum);
+  // VIP 충성고객 락인 활성화 시 최소 32% 점유율 바닥 보장
+  const shareRatio = biz.vipLockIn ? Math.min(1, Math.max(0.32, rawShareRatio)) : rawShareRatio;
 
   const avgQ = activeComps.length > 0 ? activeComps.reduce((s, c) => s + c.quality, 0) / activeComps.length : biz.quality;
   const avgB = activeComps.length > 0 ? activeComps.reduce((s, c) => s + c.brand, 0) / activeComps.length : biz.brand;
@@ -268,30 +341,55 @@ function calcProduction(state: GameState, biz: BusinessUnitState, industry: Indu
   return Math.floor(biz.factories * industry.factoryBaseCapacity * efficiency * staffFactor * hangoverMul);
 }
 
-function calcStoreCap(state: GameState, biz: BusinessUnitState, industry: IndustryData): number {
+function calcStoreCap(state: GameState, biz: BusinessUnitState, industry: IndustryData, map?: string[][]): number {
   const activeLines = Math.max(1, state.businesses.filter((b) => b.factories > 0).length);
-  const salesMul = calcGridLogisticsBonus(getPrimaryBiz(state, biz).grid).salesCapMul;
+  const salesMul = calcGridLogisticsBonus(getPrimaryBiz(state, biz).grid, map).salesCapMul;
   const sStaff = biz.storeStaff ?? 0;
   const reqStore = Math.max(1, biz.stores * 10);
   const storeStaffMul = biz.stores > 0 ? Math.max(0.5, Math.min(1.2, 0.5 + 0.7 * (sStaff / reqStore))) : 1;
   return Math.floor((biz.stores * industry.storeBaseSalesCap * salesMul * storeStaffMul) / activeLines);
 }
 
+/** 품질이 높을수록 R&D 단발 연구비 누진 상승 (품질 50: 5억 / 70: 7억 / 90: 9억) */
+export function calcDynamicRdCost(baseCost: number, quality: number): number {
+  const extra = Math.max(0, quality - 40) * 0.025;
+  return Math.round((baseCost * (1 + extra)) / 10_000_000) * 10_000_000;
+}
+
+/** 브랜드가 높을수록 브랜드 광고 캠페인 비용 누진 상승 (브랜드 20: 3억 / 50: 5.3억 / 80: 7.5억 / 100: 9억) */
+export function calcDynamicBrandAdCost(baseCost: number, brand: number): number {
+  const extra = Math.max(0, brand - 20) * 0.025;
+  return Math.round((baseCost * (1 + extra)) / 10_000_000) * 10_000_000;
+}
+
+/** 고품질·고브랜드 유지비 (품질 50 초과 · 브랜드 30 초과 구간부터 월 유지비 누진 발생) */
+export function calcQualityBrandMaint(biz: BusinessUnitState): number {
+  if (biz.factories <= 0 && biz.stores <= 0) return 0;
+  const scale = Math.max(1, biz.factories * 0.5);
+  const qCost = Math.max(0, biz.quality - 50) * 600_000;
+  const bCost = Math.max(0, biz.brand - 30) * 500_000;
+  return Math.round((qCost + bCost) * scale);
+}
+
 export function calcMonthlyRdGain(biz: BusinessUnitState): number {
   if (biz.rdLabs <= 0 || biz.rdBudgetMonthly <= 0) return 0;
   const qStrat = biz.qualityStrategy ?? 'rd';
-  const qMul = qStrat === 'rd' ? 1.2 : qStrat === 'material' ? 1.1 : 1.0;
+  const qMul = qStrat === 'rd' ? 1.15 : qStrat === 'material' ? 1.08 : 1.0;
   const rStaff = biz.researchers ?? 0;
   const reqRd = Math.max(1, biz.rdLabs * 10);
-  const rdStaffMul = Math.max(0.45, Math.min(1.5, 0.45 + (rStaff / reqRd) * 0.95));
-  return Number(((biz.rdBudgetMonthly / 22_000_000) * (0.5 + biz.rdLabs * 0.35) * qMul * rdStaffMul).toFixed(2));
+  const rdStaffMul = Math.max(0.45, Math.min(1.4, 0.45 + (rStaff / reqRd) * 0.85));
+  // 고품질 구간 수확 체감 (분기 노후화 -0.83/월은 이기며 천천히 100 달성 가능)
+  const tierMul = biz.quality >= 85 ? 0.55 : biz.quality >= 70 ? 0.72 : biz.quality >= 55 ? 0.88 : 1.0;
+  return Number(((biz.rdBudgetMonthly / 45_000_000) * (0.48 + biz.rdLabs * 0.22) * qMul * rdStaffMul * tierMul).toFixed(2));
 }
 
 export function calcMonthlyMktGain(biz: BusinessUnitState): number {
   if (biz.stores <= 0 || biz.marketingBudgetMonthly <= 0) return 0;
   const bStrat = biz.brandStrategy ?? 'ad';
-  const bMul = bStrat === 'ad' ? 1.2 : bStrat === 'sponsor' ? 1.15 : 1.05;
-  return Number(((biz.marketingBudgetMonthly / 25_000_000) * (0.6 + biz.stores * 0.25) * bMul).toFixed(2));
+  const bMul = bStrat === 'ad' ? 1.15 : bStrat === 'sponsor' ? 1.1 : 1.04;
+  // 고브랜드 구간 수확 체감 (1억/월 기준 초반 ~1.7, 70+ ~1.1, 85+ ~0.95)
+  const tierMul = biz.brand >= 85 ? 0.55 : biz.brand >= 70 ? 0.72 : biz.brand >= 55 ? 0.88 : 1.0;
+  return Number(((biz.marketingBudgetMonthly / 48_000_000) * (0.52 + biz.stores * 0.18) * bMul * tierMul).toFixed(2));
 }
 
 export function estimateBusinessMonth(
@@ -314,11 +412,13 @@ export function estimateBusinessMonth(
   monthlyMktGain: number;
   monthlyRdGain: number;
 } {
-  const maxProd = calcProduction(state, biz, industry);
+  const ceoEff = getCeoConditionEffects(state);
+  const prodNpcMul = state.hiredNpcs?.includes('npc_production_master') ? 1.2 : 1.0;
+  const maxProd = Math.round(calcProduction(state, biz, industry) * prodNpcMul * ceoEff.prodMul);
   const estProd = Math.min(maxProd, biz.materialStock);
   const comp = calcCompetitiveness(state, biz, industry, balance);
   const econDemandMul = getEconomyDemandMul(state, industry.id, balance);
-  const estDemand = Math.floor(industry.baseMonthlyDemand * econDemandMul * comp.shareRatio * comp.gapMul);
+  const estDemand = Math.floor(industry.baseMonthlyDemand * econDemandMul * comp.shareRatio * comp.gapMul * ceoEff.demandMul);
   const storeCap = calcStoreCap(state, biz, industry);
   const avail = estProd + biz.productStock;
   const estSales = Math.min(avail, estDemand, storeCap);
@@ -331,16 +431,20 @@ export function estimateBusinessMonth(
   const maintCost = Math.round(
     (biz.factories * industry.factoryMonthlyMaint +
       (isPrimary ? biz.stores * industry.storeMonthlyMaint + biz.rdLabs * industry.rdMonthlyMaint : 0)) *
-      opexMul
+      opexMul *
+      ceoEff.opexMul
   );
   const payroll = Math.round(
     (((biz.factoryStaff ?? biz.employees) + (biz.storeStaff ?? 0)) * biz.salaryPerEmployee +
       (biz.researchers ?? 0) * Math.round(biz.salaryPerEmployee * 1.5)) *
-      opexMul
+      opexMul *
+      ceoEff.opexMul
   );
   const rdSpend = isPrimary && biz.rdLabs > 0 ? biz.rdBudgetMonthly : 0;
   const mktSpend = isPrimary && biz.stores > 0 ? biz.marketingBudgetMonthly : 0;
-  const estProfit = estRevenue - estCogs - (maintCost + payroll + rdSpend + mktSpend);
+  const qcBrandMaint = calcQualityBrandMaint(biz);
+  const vipMaint = biz.vipLockIn ? 50_000_000 : 0;
+  const estProfit = estRevenue - estCogs - (maintCost + payroll + rdSpend + mktSpend + qcBrandMaint + vipMaint);
 
   const activeComps = (state.competitors ?? []).filter((c) => c.industryId === industry.id && !c.acquiredByPlayer);
   const compAvgPrice =
@@ -374,7 +478,8 @@ export function simulateBusinessMonth(
   biz: BusinessUnitState,
   industry: IndustryData,
   opexMul = 1.0,
-  balance?: BalanceData
+  balance?: BalanceData,
+  map?: string[][]
 ): { revenue: number; cogs: number; opex: number } {
   const isPrimary = !biz.secondary;
 
@@ -387,6 +492,11 @@ export function simulateBusinessMonth(
     if (salEff.skillDelta !== 0) {
       biz.employeeSkill = Math.max(20, Math.min(100, Number((biz.employeeSkill + salEff.skillDelta).toFixed(1))));
     }
+  }
+
+  const ceoEff = getCeoConditionEffects(state);
+  if (ceoEff.moraleDelta !== 0) {
+    biz.employeeMorale = Math.max(10, Math.min(100, biz.employeeMorale + ceoEff.moraleDelta));
   }
 
   // 2. R&D & 마케팅 & 전략 효과
@@ -404,28 +514,38 @@ export function simulateBusinessMonth(
       addLog(state, `📉 [${industry.name}] 분기 기술 노후화로 품질이 ${decay} 하락했습니다. (현재 ${biz.quality})`, 'info');
     }
   }
+  const brandCap = biz.vipLockIn ? 120 : 100;
+  const brandDecayMul = biz.vipLockIn ? 0.5 : 1.0;
   const mktGain = calcMonthlyMktGain(biz);
   if (mktGain > 0) {
-    biz.brand = Math.min(100, Number((biz.brand + mktGain).toFixed(1)));
+    biz.brand = Math.min(brandCap, Number((biz.brand + mktGain).toFixed(1)));
   } else {
-    biz.brand = Math.max(5, Number((biz.brand - 0.8).toFixed(1)));
+    biz.brand = Math.max(5, Number((biz.brand - 0.8 * brandDecayMul).toFixed(1)));
   }
-  // 꾸준히 브랜드 광고 캠페인을 집행하지 않으면 인지도 하락 (4개월 이상 미집행 시 월간 하락 가중 + 분기 자연 감소)
+  // 꾸준히 브랜드 광고 캠페인을 집행하지 않으면 인지도 하락 (VIP 락인 시 하락 50% 완화)
   const monthsSinceAd = state.month - (biz.lastBrandAdMonth ?? 0);
   if (monthsSinceAd >= 4 && state.month > 0) {
-    const neglectDecay = monthsSinceAd >= 8 ? 1.8 : 1.0;
+    const neglectDecay = (monthsSinceAd >= 8 ? 1.8 : 1.0) * brandDecayMul;
     biz.brand = Math.max(5, Number((biz.brand - neglectDecay).toFixed(1)));
     if (biz.factories > 0 && state.month % 4 === 0) {
       addLog(state, `📉 [${industry.name}] ${monthsSinceAd}개월째 브랜드 광고 미집행으로 브랜드 인지도가 하락했습니다. (현재 ${biz.brand})`, 'warn');
     }
   }
   if (state.month > 0 && state.month % 3 === 0) {
-    const baseBrandDecay = biz.brand >= 75 ? 1.8 : biz.brand >= 50 ? 1.2 : 0.6;
+    const baseBrandDecay = (biz.brand >= 75 ? 1.8 : biz.brand >= 50 ? 1.2 : 0.6) * brandDecayMul;
     biz.brand = Math.max(5, Number((biz.brand - baseBrandDecay).toFixed(1)));
   }
 
-  // 3. 제조: 항구에서 매입한 원자재 재고를 소모해서 생산한다 (재고가 없으면 생산 불가)
-  const maxProd = calcProduction(state, biz, industry);
+  // 3. 제조: 항구에서 매입한 원자재 재고를 소모해서 생산한다 (재고 과잉 시 자동 감산으로 물류 폭발 방지)
+  const prodNpcMul = state.hiredNpcs?.includes('npc_production_master') ? 1.2 : 1.0;
+  let maxProd = Math.round(calcProduction(state, biz, industry) * prodNpcMul * ceoEff.prodMul);
+  if (biz.autoThrottleProd !== false && biz.lastMonthSold > 0) {
+    if (biz.productStock > biz.lastMonthSold * 4) {
+      maxProd = 0; // 극심한 재고 과잉 시 생산 일시 중단
+    } else if (biz.productStock > biz.lastMonthSold * 2.5) {
+      maxProd = Math.round(maxProd * 0.25); // 과잉 재고 시 25% 감산
+    }
+  }
   const unitCost = getUnitMaterialCost(state, biz, industry);
   const produced = Math.min(maxProd, biz.materialStock);
   biz.materialStock -= produced;
@@ -448,8 +568,11 @@ export function simulateBusinessMonth(
   biz.brandGap = comp.brandGap;
   biz.demandGapPct = Math.round((comp.gapMul - 1) * 100);
   const econDemandMul = getEconomyDemandMul(state, industry.id, balance);
-  const demand = Math.floor(industry.baseMonthlyDemand * econDemandMul * comp.shareRatio * comp.gapMul);
-  const storeCap = calcStoreCap(state, biz, industry);
+  const gridBonus = calcGridLogisticsBonus(getPrimaryBiz(state, biz).grid, map);
+  const demand = Math.floor(
+    industry.baseMonthlyDemand * econDemandMul * comp.shareRatio * comp.gapMul * gridBonus.cityDemandMul * ceoEff.demandMul
+  );
+  const storeCap = calcStoreCap(state, biz, industry, map);
   const sold = Math.min(biz.productStock, demand, storeCap);
 
   biz.productStock -= sold;
@@ -465,16 +588,20 @@ export function simulateBusinessMonth(
   const maintCost = Math.round(
     (biz.factories * industry.factoryMonthlyMaint +
       (isPrimary ? biz.stores * industry.storeMonthlyMaint + biz.rdLabs * industry.rdMonthlyMaint : 0)) *
-      opexMul
+      opexMul *
+      ceoEff.opexMul
   );
   const payroll = Math.round(
     (((biz.factoryStaff ?? biz.employees) + (biz.storeStaff ?? 0)) * biz.salaryPerEmployee +
       (biz.researchers ?? 0) * Math.round(biz.salaryPerEmployee * 1.5)) *
-      opexMul
+      opexMul *
+      ceoEff.opexMul
   );
   const rdSpend = isPrimary && biz.rdLabs > 0 ? biz.rdBudgetMonthly : 0;
   const mktSpend = isPrimary && biz.stores > 0 ? biz.marketingBudgetMonthly : 0;
-  const opex = maintCost + payroll + rdSpend + mktSpend + storageCost;
+  const qcBrandMaint = calcQualityBrandMaint(biz);
+  const vipMaint = biz.vipLockIn ? 50_000_000 : 0;
+  const opex = maintCost + payroll + rdSpend + mktSpend + storageCost + qcBrandMaint + vipMaint;
 
   // 현금 정산 (원자재는 항구에서 미리 결제했으므로 생산 시 현금이 나가지 않는다)
   state.corpCash += revenue - opex;
@@ -527,7 +654,7 @@ export function syncRecipeBusinesses(state: GameState, industries: IndustryData[
   }
 }
 
-/** 구매 담당 직원이 설정된 목표 재고량에 맞춰 부족한 원자재를 매달 자동 매입한다. */
+/** 구매 담당 직원이 설정된 목표 재고량(-1이면 공장 생산량×1.2 자동 맞춤)에 맞춰 부족한 원자재를 매달 자동 매입한다. */
 export function processAutoProcurement(state: GameState, industries: IndustryData[]): number {
   const proc = state.procurement;
   if (!proc || !proc.hired) return 0;
@@ -536,8 +663,8 @@ export function processAutoProcurement(state: GameState, industries: IndustryDat
   state.corpCash -= salary;
 
   for (const ind of industries) {
-    const target = proc.targetStock?.[ind.id] ?? 0;
-    if (target <= 0) continue;
+    const rawTarget = proc.targetStock?.[ind.id] ?? 0;
+    if (rawTarget === 0) continue;
 
     let biz = state.businesses.find((b) => b.industryId === ind.id);
     if (!biz) {
@@ -547,6 +674,12 @@ export function processAutoProcurement(state: GameState, industries: IndustryDat
       state.businesses.push(biz);
     }
 
+    const prodNpcMul = state.hiredNpcs?.includes('npc_production_master') ? 1.2 : 1.0;
+    const autoTarget =
+      biz.factories > 0 ? Math.max(2000, Math.ceil(calcProduction(state, biz, ind) * prodNpcMul * 1.2)) : 0;
+    const target = rawTarget < 0 ? autoTarget : rawTarget;
+    if (target <= 0) continue;
+
     if (biz.materialStock < target) {
       const needed = target - biz.materialStock;
       const unitPrice = getMaterialPrice(state, ind);
@@ -554,6 +687,8 @@ export function processAutoProcurement(state: GameState, industries: IndustryDat
       const buyQty = Math.min(needed, maxAffordable);
       if (buyQty > 0) {
         buyMaterial(state, biz, ind, buyQty);
+      } else if (needed > 0) {
+        addLog(state, `⚠️ [구매 담당] 법인 자금이 부족해 ${ind.materialName} 자동 매입을 건너뛰었습니다.`, 'warn');
       }
     }
   }

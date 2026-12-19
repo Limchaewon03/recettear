@@ -26,16 +26,124 @@ export function acquireCompetitor(
     return { ok: false, msg: `경영권 확보를 위해 지분 51% 이상이 필요합니다. (현재 ${stake}%)` };
   }
   comp.acquiredByPlayer = true;
-  comp.lastAction = '자회사 편입 완료 (매월 순이익 40% 배당)';
+  comp.lastAction = '자회사 편입 완료 (매월 순이익 40% 배당 · 가격/품질 통제)';
   const cashBonus = Math.max(0, Math.round(comp.cash * 0.5));
   comp.cash = Math.max(0, comp.cash - cashBonus);
   state.corpCash += cashBonus;
   const biz = state.businesses.find((b) => b.industryId === comp.industryId);
   if (biz) {
-    biz.brand = Math.min(100, Number((biz.brand + 10).toFixed(1)));
+    const bCap = biz.vipLockIn ? 120 : 100;
+    biz.brand = Math.min(bCap, Number((biz.brand + 10).toFixed(1)));
   }
   state.player.reputation = Math.min(100, state.player.reputation + 6);
-  const msg = `👑 [적대적 M&A 성공!] ${comp.name}을(를) 자회사로 편입했습니다! (현금 배당 +${formatKRW(cashBonus)}, 브랜드 +10, 매월 이익 40% 배당)`;
+  const msg = `👑 [경영권 장악!] ${comp.name}을(를) 자회사로 편입했습니다! (현금 배당 +${formatKRW(cashBonus)}, 브랜드 +10, 매월 이익 40% 배당)`;
+  addLog(state, msg, 'good');
+  return { ok: true, msg };
+}
+
+/** 1단계 (지분 25%+): 주요 주주 경영 간섭 (R&D·마케팅 삭감 + 특별배당 + 주가 하락 유도) */
+export function pressureCompetitor(
+  state: GameState,
+  compId: string,
+  balance?: BalanceData
+): { ok: boolean; msg: string } {
+  const comp = (state.competitors ?? []).find((c) => c.id === compId);
+  if (!comp) return { ok: false, msg: '경쟁사를 찾을 수 없습니다.' };
+  if (comp.mergedByPlayer || comp.bankrupt) return { ok: false, msg: '이미 시장에서 퇴출된 기업입니다.' };
+  const stake = getCompetitorStakePct(state, comp, balance);
+  if (stake < 25) return { ok: false, msg: `경영 간섭은 지분 25% 이상부터 가능합니다. (현재 ${stake}%)` };
+  if (comp.lastPressureMonth !== undefined && state.month - comp.lastPressureMonth < 3) {
+    return { ok: false, msg: `경영 간섭 쿨다운 중입니다. (${3 - (state.month - comp.lastPressureMonth)}개월 남음)` };
+  }
+
+  comp.lastPressureMonth = state.month;
+  comp.quality = Math.max(20, Number((comp.quality - 5).toFixed(1)));
+  comp.brand = Math.max(10, Number((comp.brand - 5).toFixed(1)));
+  const specialDiv = Math.max(0, Math.round(comp.cash * 0.18));
+  comp.cash = Math.max(0, comp.cash - specialDiv);
+  state.corpCash += specialDiv;
+  comp.lastAction = '✂️ 주요 주주 압박으로 R&D·마케팅 삭감 및 특별배당 지급';
+
+  const st = state.stocks.find((s) => s.id === comp.stockId);
+  if (st) {
+    st.price = Math.max(2000, Math.round(st.price * 0.88));
+  }
+  state.surveillance = Math.min(100, state.surveillance + 4);
+
+  const msg = `✂️ [경영 간섭 성공!] ${comp.name} 품질·브랜드 -5, 특별배당 +${formatKRW(specialDiv)}, 주가 -12% 하락 (추가 매집 기회!)`;
+  addLog(state, msg, 'warn');
+  return { ok: true, msg };
+}
+
+/** 2단계 (지분 51%+): 약탈적 구조조정으로 파산 유도 (현금 70% 회수 + 주가 폭락 + 시장 점유율 0%) */
+export function bankruptCompetitor(
+  state: GameState,
+  compId: string,
+  balance?: BalanceData
+): { ok: boolean; msg: string } {
+  const comp = (state.competitors ?? []).find((c) => c.id === compId);
+  if (!comp) return { ok: false, msg: '경쟁사를 찾을 수 없습니다.' };
+  if (comp.mergedByPlayer) return { ok: false, msg: '이미 완전 합병된 기업입니다.' };
+  if (comp.bankrupt) return { ok: false, msg: '이미 파산 상태입니다. 완전 흡수합병을 진행하세요!' };
+  const stake = getCompetitorStakePct(state, comp, balance);
+  if (stake < 51) return { ok: false, msg: `파산 유도는 지분 51% 이상이 필요합니다. (현재 ${stake}%)` };
+
+  const raidCash = Math.max(0, Math.round(comp.cash * 0.7));
+  comp.cash = Math.max(0, comp.cash - raidCash);
+  state.corpCash += raidCash;
+  comp.bankrupt = true;
+  comp.marketShare = 0;
+  comp.quality = Math.max(10, Math.round(comp.quality * 0.6));
+  comp.brand = Math.max(5, Math.round(comp.brand * 0.5));
+  comp.lastAction = '🔥 약탈적 구조조정으로 파산! (완전 흡수합병 가능)';
+
+  const st = state.stocks.find((s) => s.id === comp.stockId);
+  if (st) {
+    st.price = Math.max(1500, Math.round(st.price * 0.45));
+  }
+  state.surveillance = Math.min(100, state.surveillance + 12);
+  state.player.reputation = Math.max(0, state.player.reputation - 4);
+
+  const msg = `🔥 [파산 유도 완료!] ${comp.name} 자산 매각으로 ${formatKRW(raidCash)}을 회수하고 파산시켰습니다! (감시 +12 · 이제 완전 흡수합병 가능)`;
+  addLog(state, msg, 'warn');
+  return { ok: true, msg };
+}
+
+/** 3단계 (지분 75%+ 또는 파산 상태): 완전 흡수합병 (시장 완전 퇴출 · 점유율 독점 흡수 · 상장폐지) */
+export function mergeCompetitor(
+  state: GameState,
+  compId: string,
+  balance?: BalanceData
+): { ok: boolean; msg: string } {
+  const comp = (state.competitors ?? []).find((c) => c.id === compId);
+  if (!comp) return { ok: false, msg: '경쟁사를 찾을 수 없습니다.' };
+  if (comp.mergedByPlayer) return { ok: false, msg: '이미 완전 흡수합병된 기업입니다.' };
+  const stake = getCompetitorStakePct(state, comp, balance);
+  if (stake < 75 && !comp.bankrupt) {
+    return { ok: false, msg: `완전 흡수합병은 지분 75% 이상이거나 파산 상태여야 합니다. (현재 ${stake}%)` };
+  }
+
+  const remainCash = Math.max(0, comp.cash);
+  comp.cash = 0;
+  state.corpCash += remainCash;
+  comp.mergedByPlayer = true;
+  comp.acquiredByPlayer = true;
+  comp.bankrupt = false;
+  comp.marketShare = 0;
+  comp.lastAction = '🏆 루세트 그룹에 완전 흡수합병 완료 (시장 퇴출)';
+
+  const biz = state.businesses.find((b) => b.industryId === comp.industryId);
+  if (biz) {
+    const bCap = biz.vipLockIn ? 120 : 100;
+    biz.quality = Math.min(100, Number((biz.quality + 8).toFixed(1)));
+    biz.brand = Math.min(bCap, Number((biz.brand + 8).toFixed(1)));
+  }
+
+  // 보유 주식 상장폐지 정산 (보유분 장부가 회수하지 않고 자산 통합 처리 — 보유목록에서 정리)
+  state.holdings = state.holdings.filter((h) => h.stockId !== comp.stockId);
+  state.player.reputation = Math.min(100, state.player.reputation + 8);
+
+  const msg = `🏆 [완전 흡수합병!] ${comp.name}이(가) 시장에서 완전히 퇴출되고 점유율·기술력(품질+8·브랜드+8)·잔여현금(${formatKRW(remainCash)})을 흡수했습니다!`;
   addLog(state, msg, 'good');
   return { ok: true, msg };
 }
@@ -57,8 +165,18 @@ export function simulateCompetitorsMonth(state: GameState, compAggroMul = 1.0, _
     comp.prevBrand = comp.brand;
     comp.prevMarketShare = comp.marketShare;
 
+    if (comp.mergedByPlayer) {
+      comp.marketShare = 0;
+      comp.lastAction = '🏆 루세트 그룹에 완전 흡수합병 완료 (시장 퇴출)';
+      continue;
+    }
+    if (comp.bankrupt) {
+      comp.marketShare = 0;
+      comp.lastAction = '🔥 파산 상태 (완전 흡수합병 대기)';
+      continue;
+    }
     if (comp.acquiredByPlayer) {
-      comp.lastAction = '자회사 운영 중 (매월 순이익 40% 배당)';
+      comp.lastAction = '👑 자회사 운영 중 (매월 순이익 40% 배당 · 가격/품질 통제)';
       continue;
     }
 
@@ -79,8 +197,12 @@ export function simulateCompetitorsMonth(state: GameState, compAggroMul = 1.0, _
     } else if (comp.personality === '모방형' && playerBiz) {
       if (roll < 0.35 * compAggroMul) {
         comp.price = Math.round((comp.price + playerBiz.sellingPrice) / 2);
-        comp.quality = Math.min(100, Math.max(comp.quality, Math.round(playerBiz.quality * (compAggroMul >= 1.4 ? 1.0 : 0.95))));
-        comp.lastAction = '플레이어 제품의 가격과 품질을 벤치마킹했습니다.';
+        // 단번에 100% 복사 대신 월 최대 +2~3 점진 추격
+        const maxStep = compAggroMul >= 1.4 ? 3 : 2;
+        if (comp.quality < playerBiz.quality) {
+          comp.quality = Math.min(100, Math.min(playerBiz.quality, Number((comp.quality + maxStep).toFixed(1))));
+        }
+        comp.lastAction = '플레이어 제품의 가격과 품질을 점진적으로 벤치마킹했습니다.';
       } else {
         comp.lastAction = '트렌드 추종 중';
       }
@@ -102,11 +224,17 @@ export function simulateCompetitorsMonth(state: GameState, compAggroMul = 1.0, _
     const pBiz = state.businesses.find((b) => b.industryId === indId);
     const baseP = basePriceMap[indId] ?? 65000;
 
-    const compScores = comps.map((c) => calcProductScore(c.quality, c.brand, c.price, baseP).score);
+    const compScores = comps.map((c) =>
+      c.mergedByPlayer || c.bankrupt ? 0 : calcProductScore(c.quality, c.brand, c.price, baseP).score
+    );
     const pScore = pBiz && pBiz.stores > 0 ? calcProductScore(pBiz.quality, pBiz.brand, pBiz.sellingPrice, baseP).score : 0;
     const totalScore = compScores.reduce((a, b) => a + b, 0) + pScore;
 
     comps.forEach((c, idx) => {
+      if (c.mergedByPlayer || c.bankrupt) {
+        c.marketShare = 0;
+        return;
+      }
       c.marketShare = Number(((compScores[idx] / Math.max(1, totalScore)) * 100).toFixed(1));
       const ind = state.businesses.find((b) => b.industryId === indId);
       const baseDemand = ind ? 16000 : 12000;

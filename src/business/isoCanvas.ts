@@ -125,6 +125,12 @@ function drawRoundedRectPath(
   ctx.closePath();
 }
 
+const FACTORY_INDUSTRY_STYLE: Record<string, { emoji: string; fill: string; border: string }> = {
+  apparel: { emoji: '🧥', fill: 'rgba(139, 92, 246, 0.94)', border: '#DDD6FE' },
+  electronics: { emoji: '📱', fill: 'rgba(37, 99, 235, 0.94)', border: '#BFDBFE' },
+  food: { emoji: '🍽️', fill: 'rgba(234, 88, 12, 0.94)', border: '#FED7AA' },
+};
+
 export function renderIsoGridCanvas(
   canvas: HTMLCanvasElement,
   grid: GridBuilding[],
@@ -137,7 +143,8 @@ export function renderIsoGridCanvas(
   onAsyncImageLoad: () => void,
   map?: string[][],
   clearedForests?: string[],
-  purchasedLand?: string[]
+  purchasedLand?: string[],
+  industryFilter: string = 'all'
 ): { originX: number; originY: number } {
   const dpr = window.devicePixelRatio || 1;
   const cssW = canvas.clientWidth || 960;
@@ -170,7 +177,7 @@ export function renderIsoGridCanvas(
       const { sx, sy } = tileToScreen(x, y, originX, originY);
       const placed = grid.find((g) => g.x === x && g.y === y);
       const terrain = getEffectiveTileType(map, clearedForests, x, y);
-      const isRoad = !placed && terrain === 'land' && (x === 5 || y === 3);
+      const isRoad = !placed && (terrain === 'road' || (terrain === 'land' && (x === 5 || y === 3)));
       const isOwned = isRoad || Boolean(purchasedLand?.includes(`${x},${y}`));
       const isHover = hoverTile?.gx === x && hoverTile?.gy === y;
       const isSel = placed && placed.id === selectedBuildingId;
@@ -192,10 +199,12 @@ export function renderIsoGridCanvas(
         ctx.fillStyle = isDark ? '#0C4A6E' : '#7DD3FC';
       } else if (terrain === 'port') {
         ctx.fillStyle = isDark ? '#1E40AF' : '#93C5FD';
+      } else if (terrain === 'city') {
+        ctx.fillStyle = isDark ? '#2A3447' : '#E7E5E4'; // 도심 주거지 보도블록 톤
       } else if (terrain === 'forest') {
         ctx.fillStyle = isDark ? '#14532D' : '#86EFAC';
       } else if (isOwned) {
-        ctx.fillStyle = isDark ? '#334155' : '#CBD5E1'; // 매입 완료된 회색 건설 가능 부지
+        ctx.fillStyle = isDark ? '#334155' : '#CBD5E1'; // 매입 완료 / 건설 가능 회색 부지
       } else {
         ctx.fillStyle = isDark ? '#163322' : '#DCFCE7';
       }
@@ -208,6 +217,10 @@ export function renderIsoGridCanvas(
         ? canAfford && !placed && placeCheck.ok
           ? '#00B493'
           : '#F04452'
+        : terrain === 'city'
+        ? isDark
+          ? '#475569'
+          : '#A8A29E'
         : isDark
         ? '#2D3748'
         : '#94A3B8';
@@ -222,11 +235,63 @@ export function renderIsoGridCanvas(
         ctx.font = '18px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('⚓', sx, sy + TILE_H / 2 + 6);
+      } else if (terrain === 'city') {
+        // 도시 주거지: 입체감 있는 소형 아파트/빌딩 2동 벡터 렌더링
+        const seed = (x * 7 + y * 13) % 4;
+        const palettes = [
+          { top: '#FDE68A', left: '#F59E0B', right: '#D97706', win: '#FEF9C3' },
+          { top: '#E0F2FE', left: '#94A3B8', right: '#64748B', win: '#FEF08A' },
+          { top: '#FECDD3', left: '#FB7185', right: '#E11D48', win: '#FFF1F2' },
+          { top: '#D1FAE5', left: '#34D399', right: '#059669', win: '#ECFDF5' },
+        ];
+        const drawIsoBlock = (bx: number, by: number, bw: number, bh: number, pal: (typeof palettes)[number]) => {
+          const hw = bw / 2;
+          const hh = bw / 4;
+          // 왼면
+          ctx.fillStyle = pal.left;
+          ctx.beginPath();
+          ctx.moveTo(bx - hw, by);
+          ctx.lineTo(bx, by + hh);
+          ctx.lineTo(bx, by + hh - bh);
+          ctx.lineTo(bx - hw, by - bh);
+          ctx.closePath();
+          ctx.fill();
+          // 오른면
+          ctx.fillStyle = pal.right;
+          ctx.beginPath();
+          ctx.moveTo(bx, by + hh);
+          ctx.lineTo(bx + hw, by);
+          ctx.lineTo(bx + hw, by - bh);
+          ctx.lineTo(bx, by + hh - bh);
+          ctx.closePath();
+          ctx.fill();
+          // 지붕
+          ctx.fillStyle = pal.top;
+          ctx.beginPath();
+          ctx.moveTo(bx, by - bh - hh);
+          ctx.lineTo(bx + hw, by - bh);
+          ctx.lineTo(bx, by - bh + hh);
+          ctx.lineTo(bx - hw, by - bh);
+          ctx.closePath();
+          ctx.fill();
+          // 창문 (2~3층)
+          ctx.fillStyle = pal.win;
+          const floors = bh >= 20 ? 3 : 2;
+          for (let f = 0; f < floors; f++) {
+            const wy = by - 5 - f * 6;
+            ctx.fillRect(bx - hw * 0.65, wy, 3, 2.5);
+            ctx.fillRect(bx + hw * 0.25, wy, 3, 2.5);
+          }
+        };
+        const p1 = palettes[seed];
+        const p2 = palettes[(seed + 2) % 4];
+        drawIsoBlock(sx - 9, sy + TILE_H * 0.48, 22, 16 + (seed % 2) * 8, p1);
+        drawIsoBlock(sx + 10, sy + TILE_H * 0.64, 20, 13 + ((seed + 1) % 2) * 7, p2);
       } else if (terrain === 'forest') {
         ctx.font = '20px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('🌲', sx, sy + TILE_H / 2 + 6);
-      } else if (!placed && !isOwned && (x + y) % 5 === 0) {
+      } else if (!placed && !isOwned && terrain === 'land' && (x + y) % 5 === 0) {
         ctx.font = '16px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('🌳', sx, sy + TILE_H / 2 + 5);
@@ -282,16 +347,21 @@ export function renderIsoGridCanvas(
     const tileBottomY = sy + TILE_H * 0.85;
     const sprite = getSprite(def.asset, onAsyncImageLoad);
     const isSel = b.id === selectedBuildingId;
+    const factoryRec = b.type === 'factory' ? (b.recipeId ?? 'apparel') : null;
+    const isDimmedByFilter = industryFilter !== 'all' && b.type === 'factory' && factoryRec !== industryFilter;
 
     let drawX = sx - 24;
     let drawY = tileBottomY - 36;
     let targetW = 48;
     let targetH = 36;
 
+    ctx.save();
+    if (isDimmedByFilter && !isSel) {
+      ctx.globalAlpha = 0.35;
+    }
     if (sprite) {
       if (isSel) {
         // 선택된 건물 외곽에 선명한 황금빛 글로우 테두리 적용
-        ctx.save();
         ctx.shadowColor = 'rgba(245, 158, 11, 0.95)';
         ctx.shadowBlur = 14;
         const rect = drawFittedSprite(ctx, sprite, sx, tileBottomY, b.level, def.offsetX ?? 0, def.offsetY ?? 0);
@@ -303,8 +373,12 @@ export function renderIsoGridCanvas(
         ctx.shadowColor = 'rgba(254, 240, 138, 0.85)';
         ctx.shadowBlur = 5;
         drawFittedSprite(ctx, sprite, sx, tileBottomY, b.level, def.offsetX ?? 0, def.offsetY ?? 0);
-        ctx.restore();
       } else {
+        if (industryFilter !== 'all' && factoryRec === industryFilter) {
+          const indStyle = FACTORY_INDUSTRY_STYLE[factoryRec] ?? FACTORY_INDUSTRY_STYLE.apparel;
+          ctx.shadowColor = indStyle.fill;
+          ctx.shadowBlur = 10;
+        }
         const rect = drawFittedSprite(ctx, sprite, sx, tileBottomY, b.level, def.offsetX ?? 0, def.offsetY ?? 0);
         drawX = rect.drawX;
         drawY = rect.drawY;
@@ -318,6 +392,7 @@ export function renderIsoGridCanvas(
       ctx.textAlign = 'center';
       ctx.fillText(def.icon, sx, tileBottomY - 10);
     }
+    ctx.restore();
 
     if (showFootprint) {
       const boxH = 52;
@@ -384,29 +459,44 @@ export function renderIsoGridCanvas(
     ctx.restore();
   }
 
-  // 2.3 모든 건물 Lv.N 배지를 최상단 별도 패스로 렌더링 (앞줄 건물에 뒷줄 레벨이 가려지지 않음)
+  // 2.3 모든 건물 Lv.N 배지를 최상단 별도 패스로 렌더링 (공장은 업종 아이콘·색상으로 한눈에 구분)
   for (const item of drawnBuildings) {
     const { b, sx, sy, isSel } = item;
-    const label = `Lv.${b.level}${b.connected ? '' : '⚠'}`;
-    const pillW = b.connected ? (isSel ? 38 : 34) : 44;
+    const factoryRec = b.type === 'factory' ? (b.recipeId ?? 'apparel') : null;
+    const indStyle = factoryRec ? (FACTORY_INDUSTRY_STYLE[factoryRec] ?? FACTORY_INDUSTRY_STYLE.apparel) : null;
+    const isDimmedByFilter = industryFilter !== 'all' && b.type === 'factory' && factoryRec !== industryFilter;
+    const label = indStyle
+      ? `${indStyle.emoji}Lv.${b.level}${b.connected ? '' : '⚠'}`
+      : `Lv.${b.level}${b.connected ? '' : '⚠'}`;
+    const baseW = indStyle ? (isSel ? 50 : 46) : isSel ? 38 : 34;
+    const pillW = b.connected ? baseW : baseW + 10;
     const pillH = isSel ? 17 : 15;
     // 각 타일 고유 중심점(Δx=43px, Δy=21.5px)에 배치해 인접 배지끼리도 겹치지 않음
     const px = sx - pillW / 2;
     const py = sy + TILE_H * 0.44 - pillH / 2;
 
     ctx.save();
+    if (isDimmedByFilter && !isSel) {
+      ctx.globalAlpha = 0.32;
+    }
     ctx.shadowColor = 'rgba(15, 23, 42, 0.35)';
     ctx.shadowBlur = 4;
     ctx.shadowOffsetY = 1;
 
     drawRoundedRectPath(ctx, px, py, pillW, pillH, 5);
-    ctx.fillStyle = isSel ? '#F59E0B' : b.connected ? 'rgba(37, 99, 235, 0.92)' : 'rgba(240, 68, 82, 0.94)';
+    ctx.fillStyle = isSel
+      ? '#F59E0B'
+      : !b.connected
+      ? 'rgba(240, 68, 82, 0.94)'
+      : indStyle
+      ? indStyle.fill
+      : 'rgba(37, 99, 235, 0.92)';
     ctx.fill();
 
     ctx.shadowBlur = 0;
     ctx.shadowOffsetY = 0;
     ctx.lineWidth = isSel ? 1.8 : 1.2;
-    ctx.strokeStyle = isSel ? '#FEF08A' : 'rgba(255, 255, 255, 0.9)';
+    ctx.strokeStyle = isSel ? '#FEF08A' : indStyle ? indStyle.border : 'rgba(255, 255, 255, 0.9)';
     ctx.stroke();
 
     ctx.fillStyle = isSel ? '#1E293B' : '#FFFFFF';

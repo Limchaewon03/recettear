@@ -32,10 +32,35 @@ import { checkBankruptcy, determineEndingKey, executeCycleReset, getBusinessValu
 import { renderCandleChart, renderDebtChart, renderSparkline, renderWaterfallChart } from './stock/chart';
 import { createInitialStocks } from './stock/market';
 import { borrowMarginLoan, buyStock, calculateIPOValuation, defendHostileTakeover, getStockPortfolioValue, launchPlayerIPO, repayMarginLoan, sellStock } from './stock/trading';
-import { buyMaterial, calcStaffEfficiencyPct, createBusinessUnit, estimateBusinessMonth, getMaterialPrice, getPriceFloor, getSalaryEffect, getStaffHireCost, hireEmployees, StaffRole, syncRecipeBusinesses } from './business/operations';
+import {
+  buyMaterial,
+  calcDynamicBrandAdCost,
+  calcDynamicRdCost,
+  calcQualityBrandMaint,
+  calcStaffEfficiencyPct,
+  createBusinessUnit,
+  estimateBusinessMonth,
+  getCeoConditionEffects,
+  getMaterialPrice,
+  getPriceFloor,
+  getSalaryEffect,
+  getStaffHireCost,
+  hireEmployees,
+  StaffRole,
+  syncRecipeBusinesses,
+} from './business/operations';
 import { buyLandTile, calcGridLogisticsBonus, clearForestTile, demolishBuildingOnGrid, getEffectiveTileType, moveBuildingOnGrid, placeBuildingOnGrid, upgradeBuildingOnGrid } from './business/grid';
 import { renderIsoGridCanvas, screenToTile } from './business/isoCanvas';
-import { acquireBigCorp, acquireCompetitor, BIG_CORP_MA_COST, createInitialCompetitors, getCompetitorStakePct } from './business/competitors';
+import {
+  acquireBigCorp,
+  acquireCompetitor,
+  bankruptCompetitor,
+  BIG_CORP_MA_COST,
+  createInitialCompetitors,
+  getCompetitorStakePct,
+  mergeCompetitor,
+  pressureCompetitor,
+} from './business/competitors';
 import { borrowBankLoan, getBankLoanTerms, getDifficultyBaseRate, getEconomyConfig, getEffectiveBaseRate, repayBankLoan } from './core/bank';
 import {
   getNpcAntagonistBonus,
@@ -86,6 +111,7 @@ let selectedStockId = 'STK01';
 let selectedIndustryId = 'apparel';
 let selectedBuildingType: 'select' | 'hq' | 'material_hub' | 'factory' | 'warehouse' | 'store' | 'rd_lab' = 'select';
 let selectedGridBuildingId: string | null = null;
+let gridIndustryFilter: 'all' | 'apparel' | 'electronics' | 'food' = 'all';
 let movingBuildingId: string | null = null;
 let portModalOpen = false;
 let tierToast: string | null = null;
@@ -380,58 +406,102 @@ function generateCompanyReport(): import('./types/game').CompanyReportRecord {
   return report;
 }
 
-function setSpeed(speed: GameSpeed): void {
-  state.speed = speed;
+function setSpeed(_speed: GameSpeed): void {
+  state.speed = 0;
   if (timerId !== null) {
     window.clearInterval(timerId);
     timerId = null;
   }
-  if (speed > 0 && state.phase === 'playing') {
-    const baseMs = data.balance.tickMsAtSpeed1 || 3000;
-    const intervalMs = Math.max(150, Math.round(baseMs / speed));
-    timerId = window.setInterval(() => {
-      const runningSpeed = state.speed;
-      const prevCash = state.corpCash;
-      const prevEconPhase = state.economy?.phase ?? 'normal';
-      advanceOneMonth(state, data.balance, data.industries);
-      const nextEconPhase = state.economy?.phase ?? 'normal';
-      if (state.month === 180) {
-        playGameBgm('/audio/art_bgm.mp3');
-      }
-      lastCashDelta = { month: state.month, amount: state.corpCash - prevCash };
-      if (!checkBankruptcy(state)) {
-        rollMonthlyEvent(state, data, tutorialStepIdx !== null);
-      }
-      if (state.month > 0 && state.month % 10 === 0 && tutorialStepIdx === null && state.phase === 'playing') {
-        newsDigestOpen = true;
-      }
-      const repInterval = data.balance.companyReportIntervalMonths ?? 15;
-      if (state.month > 0 && state.month % repInterval === 0 && tutorialStepIdx === null && state.phase === 'playing') {
-        const rep = generateCompanyReport();
-        reportReactionSeed = Math.random();
-        prevSpeedBeforeReport = runningSpeed > 0 ? runningSpeed : 1;
-        if (newsDigestOpen) {
-          pendingCompanyReport = rep;
-        } else {
-          activeCompanyReport = rep;
-        }
-      }
-      if (prevEconPhase !== nextEconPhase && tutorialStepIdx === null && state.phase === 'playing') {
-        const econAlert = { prevPhase: prevEconPhase, nextPhase: nextEconPhase, month: state.month };
-        prevSpeedBeforeReport = runningSpeed > 0 ? runningSpeed : 1;
-        if (newsDigestOpen || activeCompanyReport) {
-          pendingEconomyNews = econAlert;
-        } else {
-          activeEconomyNews = econAlert;
-        }
-      }
-      if (state.activeEvent || antagonistResultPopup || newsDigestOpen || activeCompanyReport || activeEconomyNews || state.phase !== 'playing') {
-        setSpeed(0);
-      }
-      saveGame(state);
-      render();
-    }, intervalMs);
+  render();
+}
+
+function advanceTurns(months: number): void {
+  if (state.phase !== 'playing') return;
+  if (state.activeEvent || antagonistResultPopup || newsDigestOpen || activeCompanyReport || activeEconomyNews) {
+    return;
   }
+  if (timerId !== null) {
+    window.clearInterval(timerId);
+    timerId = null;
+  }
+  state.speed = 0;
+
+  const startCash = state.corpCash;
+  const repInterval = data.balance.companyReportIntervalMonths ?? 15;
+  let done = 0;
+  let stoppedReason = '';
+
+  while (done < months) {
+    const prevEconPhase = state.economy?.phase ?? 'normal';
+    advanceOneMonth(state, data.balance, data.industries, data.map);
+    done += 1;
+
+    if (state.month === 180) {
+      playGameBgm('/audio/art_bgm.mp3');
+    }
+
+    if (!checkBankruptcy(state)) {
+      rollMonthlyEvent(state, data, tutorialStepIdx !== null);
+    }
+
+    if (state.month > 0 && state.month % repInterval === 0 && tutorialStepIdx === null && state.phase === 'playing') {
+      const rep = generateCompanyReport();
+      reportReactionSeed = Math.random();
+      activeCompanyReport = rep;
+    }
+
+    const nextEconPhase = state.economy?.phase ?? 'normal';
+    if (prevEconPhase !== nextEconPhase && tutorialStepIdx === null && state.phase === 'playing') {
+      const econAlert = { prevPhase: prevEconPhase, nextPhase: nextEconPhase, month: state.month };
+      if (activeCompanyReport) {
+        pendingEconomyNews = econAlert;
+      } else {
+        activeEconomyNews = econAlert;
+      }
+    }
+
+    if (
+      state.month > 0 &&
+      state.month % 10 === 0 &&
+      tutorialStepIdx === null &&
+      state.phase === 'playing' &&
+      done === months &&
+      !activeCompanyReport &&
+      !activeEconomyNews &&
+      !state.activeEvent
+    ) {
+      newsDigestOpen = true;
+    }
+
+    if (state.phase !== 'playing') {
+      stoppedReason = '중요 단계 전환';
+      break;
+    }
+    const triggeredEvt = state.activeEvent as GameState['activeEvent'];
+    if (triggeredEvt) {
+      stoppedReason =
+        triggeredEvt.kind === 'antagonist'
+          ? '방해꾼 등장'
+          : triggeredEvt.kind === 'npc'
+          ? '조력자 등장'
+          : '시장 속보';
+      break;
+    }
+    if (activeCompanyReport) {
+      stoppedReason = '15개월 회사 리포트';
+      break;
+    }
+    if (activeEconomyNews) {
+      stoppedReason = '거시 경기 전환 속보';
+      break;
+    }
+  }
+
+  lastCashDelta = { month: state.month, amount: state.corpCash - startCash };
+  if (done < months && stoppedReason) {
+    showTierToast(`⏭ ${months}개월 중 ${done}개월 진행 후 [${stoppedReason}] 발생으로 멈췄습니다!`);
+  }
+  saveGame(state);
   render();
 }
 
@@ -1063,11 +1133,11 @@ function renderTabContent(): string {
   if (activeTab === 'cycles') {
     const list = state.cycleHistory ?? [];
     const unlocked = state.unlockedEndings ?? [];
-    const endingList: ('happy' | 'bad')[] = ['happy', 'bad'];
+    const endingList: ('happy' | 'bad' | 'prison')[] = ['happy', 'bad', 'prison'];
     return `
       <div class="card">
         <h3>🏆 엔딩 달성 기록</h3>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;">
           ${endingList
             .map((k) => {
               const eDef = data.endings[k];
@@ -1123,6 +1193,29 @@ function renderTabContent(): string {
                   )
                   .join('')}
               </div>`
+        }
+      </div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:${devMode ? '12px' : '0'};">
+          <h3 style="margin:0;">🛠️ 개발자 모드</h3>
+          <label style="font-size:12px;color:var(--muted);cursor:pointer;display:flex;align-items:center;gap:6px;">
+            <input type="checkbox" id="chk-dev-mode" ${devMode ? 'checked' : ''} /> 개발자 도구 활성화
+          </label>
+        </div>
+        ${
+          devMode
+            ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:10px;">
+                 <button id="btn-embezzle" class="danger">💸 법인자금 1,000만 원 횡령 (테스트)</button>
+                 <button id="btn-run-sim" class="primary">🧪 50년 밸런스 시뮬레이션</button>
+                 <button id="btn-preview-ending">🎬 해피엔딩 연출 미리보기</button>
+                 <button id="btn-preview-bad-ending" class="danger">💀 노역선 배드엔딩 미리보기</button>
+                 <button id="btn-preview-prison-ending" class="danger">⚖️ 무기징역 엔딩 미리보기</button>
+               </div>
+               <div style="display:flex;gap:16px;flex-wrap:wrap;">
+                 <label style="font-size:12px;color:var(--muted);cursor:pointer;"><input type="checkbox" id="chk-tut-debug" ${tutDebug ? 'checked' : ''} /> 🐛 튜토리얼 디버그</label>
+                 <label style="font-size:12px;color:var(--muted);cursor:pointer;"><input type="checkbox" id="chk-footprint" ${showFootprint ? 'checked' : ''} /> 📐 풋프린트 표시</label>
+               </div>`
+            : ''
         }
       </div>
     `;
@@ -1246,11 +1339,16 @@ function renderTabContent(): string {
       const hasInfo = surveyMonth !== undefined && state.month - surveyMonth <= 12;
 
       const pTxt = data.texts?.planning;
-      const pBal = data.balance.planning ?? { rdCost: 400_000_000, rdSuccessProb: 0.55, rdQualityGain: 10, brandAdCost: 300_000_000, brandAdGain: 8 };
+      const pBal = data.balance.planning ?? { rdCost: 400_000_000, rdSuccessProb: 0.5, rdQualityGain: 6, brandAdCost: 300_000_000, brandAdGain: 5 };
       const styleMeta = pTxt?.industryStyles?.[ind.id] ?? { accent: '#3182F6', emoji: '🧪', label: ind.name };
       const accent = styleMeta.accent;
-      const canRd = state.corpCash >= pBal.rdCost;
-      const canBrand = state.corpCash >= pBal.brandAdCost;
+      const rdCost = biz ? calcDynamicRdCost(pBal.rdCost, biz.quality) : pBal.rdCost;
+      const brandAdCost = biz ? calcDynamicBrandAdCost(pBal.brandAdCost, biz.brand) : pBal.brandAdCost;
+      const qcBrandMaint = biz ? calcQualityBrandMaint(biz) : 0;
+      const ceoEffPlan = getCeoConditionEffects(state);
+      const effectiveRdProb = Math.max(0.15, Math.min(0.95, pBal.rdSuccessProb + ceoEffPlan.rdProbDelta));
+      const canRd = state.corpCash >= rdCost;
+      const canBrand = state.corpCash >= brandAdCost;
       const qDiff = biz ? Number((biz.quality - avgQual).toFixed(1)) : 0;
       const bDiff = biz ? Number((biz.brand - avgBrand).toFixed(1)) : 0;
       const diffBadge = (d: number) =>
@@ -1321,19 +1419,19 @@ function renderTabContent(): string {
                       </div>
                       <div>
                         <div style="font-weight:800;font-size:16px;margin-bottom:4px;">🧪 ${pTxt?.rdTitle ?? 'R&D 품질 연구'}</div>
-                        <div style="font-size:13px;color:var(--muted);">성공 시 <b style="color:var(--success);">품질 +${pBal.rdQualityGain}</b> · 비용 <b>${formatKRW(pBal.rdCost)}</b></div>
+                        <div style="font-size:13px;color:var(--muted);">성공 시 <b style="color:var(--success);">품질 +${pBal.rdQualityGain}</b> · 비용 <b>${formatKRW(rdCost)}</b> <span style="font-size:11px;">(품질 상승 시 비용 증가)</span></div>
                       </div>
                       <div>
                         <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;">
-                          <span style="color:var(--muted);">연구 성공률</span>
-                          <b style="color:${accent};">${Math.round(pBal.rdSuccessProb * 100)}%</b>
+                          <span style="color:var(--muted);">연구 성공률 ${ceoEffPlan.rdProbDelta !== 0 ? `<b style="color:${ceoEffPlan.rdProbDelta > 0 ? 'var(--success)' : 'var(--danger)'};">(CEO ${ceoEffPlan.rdProbDelta > 0 ? '+' : ''}${Math.round(ceoEffPlan.rdProbDelta * 100)}%p)</b>` : ''}</span>
+                          <b style="color:${accent};">${Math.round(effectiveRdProb * 100)}%</b>
                         </div>
                         <div class="bar-track" style="height:10px;">
-                          <div class="bar-fill" style="width:${Math.round(pBal.rdSuccessProb * 100)}%;background:${accent};"></div>
+                          <div class="bar-fill" style="width:${Math.round(effectiveRdProb * 100)}%;background:${accent};"></div>
                         </div>
                       </div>
                       <button id="btn-rd-launch" class="primary" ${canRd ? '' : 'disabled'} title="${canRd ? 'R&D 품질 연구를 착수합니다.' : pTxt?.insufficientFundsTooltip ?? '자금이 부족합니다.'}" style="padding:12px;font-size:14px;${canRd ? `background:${accent};border-color:${accent};` : ''}">
-                        🔬 R&amp;D 연구 착수 (${formatKRW(pBal.rdCost)})
+                        🔬 R&amp;D 연구 착수 (${formatKRW(rdCost)})
                       </button>
                     </div>
 
@@ -1344,21 +1442,35 @@ function renderTabContent(): string {
                       </div>
                       <div>
                         <div style="font-weight:800;font-size:16px;margin-bottom:4px;">📣 ${pTxt?.brandTitle ?? '브랜드 광고 캠페인'}</div>
-                        <div style="font-size:13px;color:var(--muted);">확정 효과 <b style="color:var(--success);">브랜드 +${pBal.brandAdGain}</b> · 비용 <b>${formatKRW(pBal.brandAdCost)}</b></div>
+                        <div style="font-size:13px;color:var(--muted);">확정 효과 <b style="color:var(--success);">브랜드 +${pBal.brandAdGain}</b> · 비용 <b>${formatKRW(brandAdCost)}</b> <span style="font-size:11px;">(브랜드 상승 시 비용 증가)</span></div>
                       </div>
                       <div>
                         <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;">
-                          <span style="color:var(--muted);">캠페인 효과 (확정)</span>
-                          <b style="color:var(--success);">100%</b>
+                          <span style="color:var(--muted);">고품질·브랜드 월 유지비</span>
+                          <b style="color:${qcBrandMaint > 0 ? 'var(--warn)' : 'var(--muted)'};">${qcBrandMaint > 0 ? `-${formatKRW(qcBrandMaint)}/월` : '0원 (기본 구간)'}</b>
                         </div>
                         <div class="bar-track" style="height:10px;">
                           <div class="bar-fill" style="width:100%;background:var(--success);"></div>
                         </div>
                       </div>
                       <button id="btn-brand-ad" class="primary" ${canBrand ? '' : 'disabled'} title="${canBrand ? '업종별 브랜드 광고 캠페인을 집행합니다.' : pTxt?.insufficientFundsTooltip ?? '자금이 부족합니다.'}" style="padding:12px;font-size:14px;${canBrand ? `background:${accent};border-color:${accent};` : ''}">
-                        📣 브랜드 광고 집행 (${formatKRW(pBal.brandAdCost)})
+                        📣 브랜드 광고 집행 (${formatKRW(brandAdCost)})
                       </button>
                     </div>
+                  </div>
+
+                  <div class="stat-pill" style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;border:1.5px solid ${biz.vipLockIn ? '#8B5CF6' : 'var(--panel-border)'};background:${biz.vipLockIn ? 'rgba(139,92,246,0.08)' : 'var(--soft-bg)'};">
+                    <div>
+                      <div style="font-size:14px;font-weight:800;color:${biz.vipLockIn ? '#7C3AED' : 'var(--text)'};">
+                        💎 VIP 충성고객 락인 (${ind.name}) ${biz.vipLockIn ? '<span style="font-size:11px;padding:2px 8px;border-radius:999px;background:#7C3AED;color:#fff;margin-left:6px;">가동 중</span>' : ''}
+                      </div>
+                      <div style="font-size:12px;color:var(--muted);margin-top:3px;">
+                        브랜드 70 이상 해금 · 유지비 월 5,000만 원 · <b>브랜드 상한 100→120</b> · 하락 50% 완화 · <b>최소 점유율 32% 바닥 방어</b>
+                      </div>
+                    </div>
+                    <button id="btn-toggle-vip-lockin" class="${biz.vipLockIn ? 'warn' : 'primary'}" ${!biz.vipLockIn && biz.brand < 70 ? 'disabled' : ''} style="padding:9px 16px;font-weight:800;">
+                      ${biz.vipLockIn ? '💎 VIP 락인 해제' : biz.brand >= 70 ? '💎 VIP 충성고객 락인 가동' : `🔒 브랜드 70 필요 (현재 ${biz.brand})`}
+                    </button>
                   </div>
                 </div>`
           }
@@ -1389,22 +1501,60 @@ function renderTabContent(): string {
                 const pIcon = c.personality === '공격적' ? '⚔️' : c.personality === '모방형' ? '🪞' : '🛡️';
                 const portrait = c.logo ? encodeURI(c.logo) : '/images/characters/직원_프로필.png';
                 const stakePct = getCompetitorStakePct(state, c, data.balance);
-                return `<div class="stat-pill" style="display:grid;grid-template-columns:60px 1.25fr 1fr 150px;gap:12px;align-items:center;${c.acquiredByPlayer ? 'border:1.5px solid var(--success);background:rgba(16,185,129,0.06);' : ''}" title="${c.lastAction}">
+                const statusBadge = c.mergedByPlayer
+                  ? `<span style="margin-left:4px;font-size:10px;padding:2px 7px;border-radius:999px;background:#7C3AED;color:#fff;">🏆 완전 흡수합병 (시장 퇴출)</span>`
+                  : c.bankrupt
+                  ? `<span style="margin-left:4px;font-size:10px;padding:2px 7px;border-radius:999px;background:var(--danger);color:#fff;">🔥 파산 상태 (흡수합병 가능)</span>`
+                  : c.acquiredByPlayer
+                  ? `<span style="margin-left:4px;font-size:10px;padding:2px 7px;border-radius:999px;background:var(--success);color:#fff;">👑 자회사 · 월이익 40% 배당</span>`
+                  : stakePct >= 20
+                  ? `<span style="margin-left:4px;font-size:10px;padding:2px 7px;border-radius:999px;background:var(--accent);color:#fff;">지분 ${stakePct}% (시너지 +8%)</span>`
+                  : stakePct > 0
+                  ? `<span style="margin-left:4px;font-size:10px;color:var(--accent);font-weight:700;">지분 ${stakePct}%</span>`
+                  : '';
+                const cardStyle = c.mergedByPlayer
+                  ? 'opacity:0.65;border:1.5px solid #7C3AED;background:rgba(139,92,246,0.06);'
+                  : c.bankrupt
+                  ? 'border:1.5px solid var(--danger);background:rgba(240,68,82,0.06);'
+                  : c.acquiredByPlayer
+                  ? 'border:1.5px solid var(--success);background:rgba(16,185,129,0.06);'
+                  : '';
+                return `<div class="stat-pill" style="display:grid;grid-template-columns:60px 1.35fr 0.95fr 145px;gap:12px;align-items:center;${cardStyle}" title="${c.lastAction}">
                   <img src="${portrait}" style="width:56px;height:56px;border-radius:10px;object-fit:cover;background:var(--panel);" />
                   <div style="font-size:12px;line-height:1.5;">
                     <div style="font-size:14px;font-weight:800;">
-                      ${c.acquiredByPlayer ? '👑' : pIcon} ${c.name} <span style="font-size:11px;color:var(--muted);">(${indName})</span>
-                      ${c.acquiredByPlayer ? `<span style="margin-left:4px;font-size:10px;padding:2px 6px;border-radius:999px;background:var(--success);color:#fff;">자회사 · 월이익 40% 배당</span>` : stakePct >= 20 ? `<span style="margin-left:4px;font-size:10px;padding:2px 6px;border-radius:999px;background:var(--accent);color:#fff;">지분 ${stakePct}% (시너지 +8%)</span>` : stakePct > 0 ? `<span style="margin-left:4px;font-size:10px;color:var(--accent);font-weight:700;">지분 ${stakePct}%</span>` : ''}
+                      ${c.mergedByPlayer ? '🏆' : c.bankrupt ? '🔥' : c.acquiredByPlayer ? '👑' : pIcon} ${c.name} <span style="font-size:11px;color:var(--muted);">(${indName})</span>
+                      ${statusBadge}
                     </div>
                     <div>보유 현금: <b>${formatKRW(c.cash)}</b> · 가격: <b>${formatUnitKRW(c.price)}</b> ${arrow(pDiff, true)}</div>
                     <div style="color:var(--muted);">연 매출 ${formatKRW(c.annualRevenue ?? 0)} · 연 순이익 <b style="color:var(--success)">${formatKRW(c.annualProfit ?? 0)}</b></div>
-                    <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;">
+                    <div style="display:flex;gap:5px;margin-top:6px;flex-wrap:wrap;">
                       ${
-                        !c.acquiredByPlayer && stakePct >= 51
-                          ? `<button class="btn-comp-ma primary" data-cid="${c.id}" style="font-size:11px;padding:3px 8px;">👑 자회사 인수합병 (M&amp;A)</button>`
-                          : !c.acquiredByPlayer
-                          ? `<button class="btn-comp-stock" data-stock="${c.stockId}" style="font-size:11px;padding:3px 8px;">📈 주식 매수 (51% 시 M&amp;A)</button>`
-                          : ''
+                        c.mergedByPlayer
+                          ? `<span style="font-size:11px;color:#7C3AED;font-weight:700;">✨ 점유율·기술력 완전 흡수 완료</span>`
+                          : `
+                            <button class="btn-comp-stock" data-stock="${c.stockId}" style="font-size:11px;padding:3px 8px;">📈 주식 매수 (${stakePct}%)</button>
+                            ${
+                              !c.bankrupt && stakePct >= 25
+                                ? `<button class="btn-comp-pressure warn" data-cid="${c.id}" style="font-size:11px;padding:3px 8px;" title="지분 25%+: 품질·브랜드 -5, 특별배당 회수, 주가 -12% 하락 (3개월 쿨다운)">✂️ 경영 간섭</button>`
+                                : ''
+                            }
+                            ${
+                              !c.acquiredByPlayer && !c.bankrupt && stakePct >= 51
+                                ? `<button class="btn-comp-ma primary" data-cid="${c.id}" style="font-size:11px;padding:3px 8px;" title="지분 51%+: 자회사 편입 (매월 순이익 40% 배당)">👑 자회사 편입</button>`
+                                : ''
+                            }
+                            ${
+                              !c.bankrupt && stakePct >= 51
+                                ? `<button class="btn-comp-bankrupt danger" data-cid="${c.id}" style="font-size:11px;padding:3px 8px;" title="지분 51%+: 현금 70% 회수 + 주가 -55% + 파산 유도 (감시 +12)">🔥 파산 유도</button>`
+                                : ''
+                            }
+                            ${
+                              c.bankrupt || stakePct >= 75
+                                ? `<button class="btn-comp-merge primary" data-cid="${c.id}" style="font-size:11px;padding:3px 8px;background:#7C3AED;border-color:#7C3AED;" title="지분 75%+ 또는 파산 상태: 시장 완전 퇴출 · 점유율 독점 흡수 · 품질/브랜드 +8">🏆 완전 흡수합병</button>`
+                                : ''
+                            }
+                          `
                       }
                     </div>
                   </div>
@@ -1526,17 +1676,6 @@ function renderTabContent(): string {
       `;
     }
 
-    // 활성 업종이 있으면 해당 업종을 기본으로 선택 (빈 패션·의류 고정 방지)
-    const activeBizList = state.businesses.filter(
-      (x) => x.factories > 0 || x.materialStock > 0 || x.productStock > 0 || x.lastMonthRevenue > 0
-    );
-    if (
-      activeBizList.length > 0 &&
-      !activeBizList.some((x) => x.industryId === selectedIndustryId)
-    ) {
-      selectedIndustryId = activeBizList[0].industryId;
-    }
-
     const ind = data.industries.find((i) => i.id === selectedIndustryId) ?? data.industries[0];
     let biz = state.businesses.find((b) => b.industryId === ind.id);
     if (!biz) {
@@ -1549,6 +1688,7 @@ function renderTabContent(): string {
         <div style="font-size:14px;font-weight:700;">🏭 통합 본사 &amp; 생산 관리 <span style="font-size:12px;color:var(--muted);font-weight:400;">(공장 클릭 시 생산 품목 선택 · 항구 클릭 시 원자재 매입)</span></div>
         <div style="display:flex;align-items:center;gap:10px;font-size:12px;flex-wrap:wrap;">
           <button id="btn-open-port" style="font-size:12px;padding:5px 10px;">⚓ 항구 · 자동매입${state.procurement?.hired ? ' (가동중)' : ''}</button>
+          <button id="btn-toggle-auto-throttle" style="font-size:12px;padding:5px 10px;${biz.autoThrottleProd !== false ? 'border-color:var(--success);color:var(--success);font-weight:700;' : ''}" title="완제품 재고가 월 판매량의 2.5배를 넘으면 자동으로 공장 생산을 줄여 보관료 폭탄을 막습니다">📦 과잉재고 자동감산: ${biz.autoThrottleProd !== false ? 'ON' : 'OFF'}</button>
           <span>대기업 위협도: <b style="color:${state.bigCorpThreat >= 70 ? 'var(--danger)' : 'var(--warn)'}">${state.bigCorpThreat}%</b></span>
           ${
             state.acquiredBigCorp
@@ -1570,14 +1710,63 @@ function renderTabContent(): string {
     const prodBottleneck = biz.factories > 0 && biz.lastMonthProduced === 0;
     const bizNet = biz.lastMonthRevenue - biz.lastMonthCogs - biz.lastMonthOpex;
 
+    const indMeta: Record<string, { emoji: string; color: string; bg: string }> = {
+      apparel: { emoji: '🧥', color: '#8B5CF6', bg: 'rgba(139,92,246,0.08)' },
+      electronics: { emoji: '📱', color: '#2563EB', bg: 'rgba(37,99,235,0.08)' },
+      food: { emoji: '🍽️', color: '#EA580C', bg: 'rgba(234,88,12,0.08)' },
+    };
+    const primaryGridBiz = state.businesses.find((x) => !x.secondary) ?? state.businesses[0] ?? biz;
+    const unifiedGrid = primaryGridBiz.grid ?? [];
+
     return `
       ${bizTabsHtml}
       ${renderMonthAtAGlance()}
       ${industrySelector}
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-          <h3 style="margin:0;">💸 돈 흐름 다이어그램 (${ind.name})</h3>
-          ${activeIndustries.length > 1 ? `<div style="display:flex;gap:4px;">${activeIndustries.map((ai) => `<button class="btn-flow-ind ${ai.id === ind.id ? 'primary' : ''}" data-ind="${ai.id}" style="font-size:11px;padding:3px 8px;">${ai.name}</button>`).join('')}</div>` : ''}
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <h3 style="margin:0;">📊 3업종 통합 현황 (패션·전자·식품 한눈에 보기)</h3>
+          <span style="font-size:11px;color:var(--muted);">카드를 클릭하면 해당 업종 상세 조작·부지 필터로 전환됩니다</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px;">
+          ${data.industries
+            .map((indItem) => {
+              const meta = indMeta[indItem.id] ?? { emoji: '🏭', color: '#3182F6', bg: 'rgba(49,130,246,0.08)' };
+              const uBiz = state.businesses.find((x) => x.industryId === indItem.id);
+              const fCount = unifiedGrid.filter((g) => g.type === 'factory' && (g.recipeId ?? 'apparel') === indItem.id).length;
+              const mat = uBiz?.materialStock ?? 0;
+              const prod = uBiz?.lastMonthProduced ?? 0;
+              const stock = uBiz?.productStock ?? 0;
+              const sold = uBiz?.lastMonthSold ?? 0;
+              const share = uBiz?.marketShare ?? 0;
+              const net = uBiz ? uBiz.lastMonthRevenue - uBiz.lastMonthCogs - uBiz.lastMonthOpex : 0;
+              const isCur = indItem.id === ind.id;
+              return `
+                <div class="btn-tri-ind" data-ind="${indItem.id}" style="cursor:pointer;padding:11px 12px;border-radius:12px;border:2px solid ${
+                  isCur ? meta.color : 'var(--panel-border)'
+                };background:${isCur ? meta.bg : 'var(--soft-bg)'};transition:border-color 0.15s ease;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                    <span style="font-weight:800;font-size:13px;color:${meta.color};">${meta.emoji} ${indItem.name}</span>
+                    <span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:${
+                      fCount > 0 ? meta.color : 'var(--panel-border)'
+                    };color:${fCount > 0 ? '#fff' : 'var(--muted)'};">공장 ${fCount}동</span>
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;font-size:11px;color:var(--muted);margin-bottom:6px;">
+                    <div>원자재: <b style="color:var(--text);">${mat.toLocaleString()}</b></div>
+                    <div>생산: <b style="color:var(--text);">${prod.toLocaleString()}</b></div>
+                    <div>재고: <b style="color:var(--text);">${stock.toLocaleString()}</b></div>
+                    <div>판매: <b style="color:var(--text);">${sold.toLocaleString()}</b></div>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px dashed var(--panel-border);font-size:11.5px;">
+                    <span style="color:var(--muted);">점유율 <b>${share}%</b></span>
+                    <span style="font-weight:800;color:${net >= 0 ? 'var(--success)' : 'var(--danger)'};">${net >= 0 ? '+' : ''}${formatKRW(net)}</span>
+                  </div>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+          <div style="font-size:12px;font-weight:700;color:var(--muted);">💸 선택 업종 흐름 상세 (${ind.name})</div>
         </div>
         <div class="flow-diagram" style="--flow-dur:${flowDur};">
           <div class="flow-node"><b>원자재</b><div style="color:var(--muted);">재고 ${biz.materialStock.toLocaleString()}개</div></div>
@@ -1603,8 +1792,14 @@ function renderTabContent(): string {
       <div id="grid-placement-card" class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
           <h3 style="margin:0;">🗺️ 12×8 부지 배치 ${movingBuildingId ? '<span style="color:var(--warn)">(이동할 빈 타일 클릭)</span>' : ''}</h3>
-          <div style="display:flex;gap:8px;align-items:center;">
-            <span style="font-size:11px;color:var(--success);font-weight:700;">🚚 ${calcGridLogisticsBonus(biz.grid).label}</span>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <div style="display:flex;gap:4px;align-items:center;">
+              <button class="btn-grid-filter ${gridIndustryFilter === 'all' ? 'primary' : ''}" data-filter="all" style="font-size:11px;padding:3px 8px;">전체</button>
+              <button class="btn-grid-filter ${gridIndustryFilter === 'apparel' ? 'primary' : ''}" data-filter="apparel" style="font-size:11px;padding:3px 8px;${gridIndustryFilter === 'apparel' ? 'background:#8B5CF6;border-color:#8B5CF6;' : ''}">🧥 의류</button>
+              <button class="btn-grid-filter ${gridIndustryFilter === 'electronics' ? 'primary' : ''}" data-filter="electronics" style="font-size:11px;padding:3px 8px;${gridIndustryFilter === 'electronics' ? 'background:#2563EB;border-color:#2563EB;' : ''}">📱 전자</button>
+              <button class="btn-grid-filter ${gridIndustryFilter === 'food' ? 'primary' : ''}" data-filter="food" style="font-size:11px;padding:3px 8px;${gridIndustryFilter === 'food' ? 'background:#EA580C;border-color:#EA580C;' : ''}">🍽️ 식품</button>
+            </div>
+            <span style="font-size:11px;color:var(--success);font-weight:700;">🚚 ${calcGridLogisticsBonus(unifiedGrid, data.map).label}</span>
             <button id="btn-iso-fullscreen" style="font-size:11px;padding:4px 10px;">⛶ 전체화면</button>
           </div>
         </div>
@@ -1625,7 +1820,7 @@ function renderTabContent(): string {
           <canvas id="iso-grid-canvas" style="width:100%;height:540px;border-radius:14px;cursor:pointer;display:block;"></canvas>
           <div class="stat-pill" style="font-size:12px;">
             ${(() => {
-              const selB = (biz.grid ?? []).find((g) => g.id === selectedGridBuildingId);
+              const selB = unifiedGrid.find((g) => g.id === selectedGridBuildingId);
               const selDef = selB ? data.buildings.find((d) => d.type === selB.type) : null;
               if (!selB || !selDef) {
                 return `<div style="color:var(--muted);">빈 타일을 클릭하면 선택한 건물을 배치하고, 건물을 클릭하면 상세 정보를 볼 수 있습니다.</div>`;
@@ -2393,7 +2588,7 @@ function renderStartComicModal(): string {
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <span style="font-size:11px;color:var(--muted);">이미지를 클릭해 다음 컷으로 넘기세요</span>
-          <button id="btn-comic-next" class="primary" style="padding:8px 16px;font-size:13px;">${isLast ? '✨ 캐피탈리즘 호! (진짜 시작)' : '다음 컷 ▶'}</button>
+          <button id="btn-comic-next" class="primary" style="padding:8px 16px;font-size:13px;">${isLast ? '✨ 캐피탈리즘 호!' : '다음 컷 ▶'}</button>
         </div>
       </div>
     </div>
@@ -2663,7 +2858,7 @@ function renderCompanyReportModal(): string {
 
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <span style="font-size:11px;color:var(--muted);">📁 이 리포트는 [⑤ 기록] 탭에 자동 저장됩니다.</span>
-          <button id="btn-close-report" class="primary">확인 (이전 속도로 재개 ▶)</button>
+          <button id="btn-close-report" class="primary">확인 ▶</button>
         </div>
       </div>
     </div>
@@ -2843,15 +3038,20 @@ function renderPortModal(): string {
           ${
             state.procurement?.hired
               ? `<div style="display:flex;flex-direction:column;gap:6px;">
+                  ${
+                    data.industries.every((i) => (state.procurement?.targetStock?.[i.id] ?? 0) === 0)
+                      ? `<div style="font-size:11.5px;color:var(--warn);font-weight:700;padding:6px 10px;border-radius:8px;background:rgba(245,158,11,0.12);">⚠️ 목표 재고가 모두 '끔' 상태입니다. 아래에서 '🤖 자동' 또는 목표 수량을 선택하세요!</div>`
+                      : ''
+                  }
                   ${data.industries
                     .map((ind) => {
                       const curTarget = state.procurement?.targetStock?.[ind.id] ?? 0;
-                      return `<div class="stat-pill" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;">
-                        <span style="font-size:12px;"><b>${ind.materialName}</b> (${ind.productName}) 목표 재고</span>
-                        <div style="display:flex;gap:4px;">
-                          ${[0, 2000, 5000, 10000]
+                      return `<div class="stat-pill" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;gap:6px;flex-wrap:wrap;">
+                        <span style="font-size:12px;"><b>${ind.materialName}</b> (${ind.productName})</span>
+                        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                          ${[0, -1, 5000, 10000, 25000]
                             .map(
-                              (v) => `<button class="btn-proc-target ${curTarget === v ? 'primary' : ''}" data-ind="${ind.id}" data-target="${v}" style="font-size:11px;padding:3px 7px;">${v === 0 ? '끔' : `${v.toLocaleString()}개`}</button>`
+                              (v) => `<button class="btn-proc-target ${curTarget === v ? 'primary' : ''}" data-ind="${ind.id}" data-target="${v}" style="font-size:11px;padding:3px 7px;" title="${v === -1 ? '공장 월 생산량의 120%에 맞춰 자동으로 알맞은 수량을 매입합니다' : ''}">${v === 0 ? '끔' : v === -1 ? '🤖 자동' : `${v.toLocaleString()}개`}</button>`
                             )
                             .join('')}
                         </div>
@@ -2913,7 +3113,40 @@ let antagonistResultPopup: {
   changes: { label: string; good: boolean }[];
 } | null = null;
 
+let competitorTakeoverPopup: {
+  compName: string;
+  kind: 'bankrupt' | 'merge';
+  image: string;
+  msg: string;
+} | null = null;
+
 function renderEventModal(): string {
+  if (competitorTakeoverPopup) {
+    const p = competitorTakeoverPopup;
+    const isMerge = p.kind === 'merge';
+    const accent = isMerge ? '#7C3AED' : 'var(--danger)';
+    return `
+      <div style="position:fixed;inset:0;background:rgba(5,10,20,0.82);display:flex;align-items:center;justify-content:center;z-index:120;padding:20px;">
+        <div class="vn-box" style="max-width:680px;border:2.5px solid ${accent};box-shadow:0 24px 64px rgba(0,0,0,0.55);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <div class="vn-speaker" style="background:${accent};font-size:14px;">
+              ${isMerge ? `🏆 [독점 속보] ${p.compName} 완전 흡수합병!` : `🔥 [긴급 속보] ${p.compName} 파산!`}
+            </div>
+            <span style="font-size:11px;color:var(--muted);font-weight:700;">캐피탈리즘 경제일보 · 특보</span>
+          </div>
+          <div style="border-radius:12px;overflow:hidden;border:2px solid var(--panel-border);background:#0f172a;margin-bottom:14px;">
+            <img src="${encodeURI(p.image)}" alt="${p.compName} 파산" style="width:100%;max-height:360px;object-fit:cover;display:block;" />
+          </div>
+          <div class="vn-text" style="font-size:14.5px;line-height:1.65;margin-bottom:16px;background:var(--soft-bg);padding:12px 14px;border-radius:10px;border-left:4px solid ${accent};">
+            ${p.msg}
+          </div>
+          <div style="display:flex;justify-content:flex-end;">
+            <button id="btn-comp-takeover-ok" class="primary" style="padding:10px 24px;font-weight:800;${isMerge ? 'background:#7C3AED;border-color:#7C3AED;' : ''}">확인 ▶</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
   if (antagonistResultPopup) {
     const r = antagonistResultPopup;
     const accentColor = r.success ? 'var(--success)' : 'var(--danger)';
@@ -3096,12 +3329,11 @@ function renderPlaying(): void {
               <div style="font-size:14px;font-weight:900;color:${ecColor};">${econ.icon} ${econ.label} · ${(effRate * 100).toFixed(1)}%</div>
             </button>`;
           })()}
-          <div class="hud-group" style="gap:4px;">
-            <button id="spd-0" class="${state.speed === 0 ? 'active' : ''}">⏸</button>
-            <button id="spd-05" class="${state.speed === 0.5 ? 'active' : ''}">0.5x</button>
-            <button id="spd-1" class="${state.speed === 1 ? 'active' : ''}">1x</button>
-            <button id="spd-2" class="${state.speed === 2 ? 'active' : ''}">2x</button>
-            <button id="spd-4" class="${state.speed === 4 ? 'active' : ''}">4x</button>
+          <div class="hud-group" style="gap:4px;" title="턴제 진행: 원하는 개월 수만큼 시간을 진행합니다 (중요 이벤트 발생 시 자동 정지)">
+            <button id="turn-1" class="primary" style="padding:6px 11px;font-weight:800;">▶ +1개월</button>
+            <button id="turn-2" style="padding:6px 10px;font-weight:700;">+2개월</button>
+            <button id="turn-5" style="padding:6px 10px;font-weight:700;">+5개월</button>
+            <button id="turn-10" style="padding:6px 10px;font-weight:700;">+10개월</button>
           </div>
           ${(() => {
             const cashCol = state.corpCash < 0 ? 'var(--danger)' : state.corpCash < 1_000_000_000 ? 'var(--warn)' : 'var(--success)';
@@ -3140,8 +3372,8 @@ function renderPlaying(): void {
 
       <main class="main-grid">
         <aside>
-          <div class="card">
-            <h3>👤 대표이사: 루세트</h3>
+          <div class="card ${getCeoConditionEffects(state).isBurnout ? 'danger-pulse' : ''}" style="${getCeoConditionEffects(state).isBurnout ? 'border:2px solid var(--danger);' : ''}">
+            <h3>👤 대표이사: 루세트 ${getCeoConditionEffects(state).isBurnout ? '<span style="font-size:11px;color:var(--danger);font-weight:900;">🔥 번아웃!</span>' : ''}</h3>
             <div class="char-row">
               <img src="${encodeURI(luceteFace)}" alt="루세트" class="char-thumb" />
               <div style="font-size:12px;color:var(--muted);">
@@ -3154,13 +3386,33 @@ function renderPlaying(): void {
               <div class="bar-track"><div class="bar-fill" style="width:${state.player.mood}%;background:var(--success);"></div></div>
             </div>
             <div class="bar-wrap stat-click" data-stat="stress" style="cursor:pointer;" title="클릭하여 상세 보기">
-              <div class="bar-label"><span>스트레스 ⓘ</span><span>${state.player.stress}%</span></div>
+              <div class="bar-label"><span>스트레스 ⓘ</span><span style="${state.player.stress >= 90 ? 'color:var(--danger);font-weight:900;' : ''}">${state.player.stress}%</span></div>
               <div class="bar-track"><div class="bar-fill" style="width:${state.player.stress}%;background:var(--danger);"></div></div>
             </div>
             <div class="bar-wrap stat-click" data-stat="reputation" style="cursor:pointer;" title="클릭하여 상세 보기">
               <div class="bar-label"><span>평판 ⓘ</span><span>${state.player.reputation}%</span></div>
               <div class="bar-track"><div class="bar-fill" style="width:${state.player.reputation}%;background:var(--accent);"></div></div>
             </div>
+            ${(() => {
+              const eff = getCeoConditionEffects(state);
+              if (eff.badges.length === 0) return '';
+              return `<div style="display:flex;flex-direction:column;gap:4px;margin:8px 0;">
+                ${eff.badges
+                  .map(
+                    (b) =>
+                      `<div style="font-size:10.5px;font-weight:700;padding:4px 8px;border-radius:7px;background:${
+                        b.tone === 'good'
+                          ? 'rgba(0,180,147,0.12)'
+                          : b.tone === 'warn'
+                          ? 'rgba(245,158,11,0.14)'
+                          : 'rgba(240,68,82,0.15)'
+                      };color:${
+                        b.tone === 'good' ? 'var(--success)' : b.tone === 'warn' ? 'var(--warn)' : 'var(--danger)'
+                      };">${b.text}</div>`
+                  )
+                  .join('')}
+              </div>`;
+            })()}
             ${(() => {
               const dCfg = data.balance.drinkAction;
               const dIcon = dCfg?.icon ?? '🍺';
@@ -3193,9 +3445,17 @@ function renderPlaying(): void {
                     .map((id) => {
                       const npc = data.npcs.find((n) => n.id === id);
                       if (!npc) return '';
+                      const tags: string[] = [];
+                      if (npc.buffs.materialCostDiscount) tags.push(`원자재 -${Math.round(npc.buffs.materialCostDiscount * 100)}%`);
+                      if (npc.buffs.productionBonus) tags.push(`생산 +${Math.round(npc.buffs.productionBonus * 100)}%`);
+                      if (npc.buffs.feeDiscount) tags.push(`수수료 -${Math.round(npc.buffs.feeDiscount * 100)}%`);
+                      if (npc.buffs.surveillanceGainReduction) tags.push(`감시증가 -${Math.round(npc.buffs.surveillanceGainReduction * 100)}%`);
+                      if (npc.buffs.catchProbReduction) tags.push(`적발률 -${Math.round(npc.buffs.catchProbReduction * 100)}%p`);
+                      if (npc.buffs.antagonistBonus > 0) tags.push(`대응 +${Math.round(npc.buffs.antagonistBonus * 100)}%`);
+                      if (tags.length === 0 && npc.buffs.moraleBonus > 0) tags.push(`사기 +${npc.buffs.moraleBonus}%`);
                       return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12px;">
-                        <img src="${encodeURI(npc.portrait)}" style="width:32px;height:32px;border-radius:6px;object-fit:cover;" />
-                        <div><b>${npc.name}</b> <span style="color:var(--success);">(대응 +${Math.round(npc.buffs.antagonistBonus * 100)}%)</span></div>
+                        <img src="${encodeURI(npc.portrait)}" style="width:32px;height:32px;border-radius:6px;object-fit:cover;flex-shrink:0;" />
+                        <div><b>${npc.name}</b> <span style="color:var(--success);font-size:11px;">(${tags.join(' · ')})</span></div>
                       </div>`;
                     })
                     .join('')
@@ -3221,20 +3481,6 @@ function renderPlaying(): void {
             </label>
             <button id="btn-replay-tut" style="font-size:12px;padding:6px 10px;">🎓 튜토리얼 다시 보기</button>
             <button id="btn-reset-hints" style="font-size:12px;padding:6px 10px;">💡 힌트 초기화</button>
-            <label style="font-size:12px;color:var(--muted);cursor:pointer;">
-              <input type="checkbox" id="chk-dev-mode" ${devMode ? 'checked' : ''} /> 개발자 모드
-            </label>
-            ${
-              devMode
-                ? `<button id="btn-embezzle" class="danger" style="width:100%;margin-top:4px;">💸 법인자금 1,000만 원 횡령 (테스트)</button>
-                   <button id="btn-run-sim" class="primary" style="width:100%;margin-top:6px;">🧪 50년 밸런스 시뮬레이션</button>
-                   <button id="btn-preview-ending" style="width:100%;margin-top:6px;">🎬 해피엔딩 연출 미리보기</button>
-                   <button id="btn-preview-bad-ending" class="danger" style="width:100%;margin-top:6px;">💀 노역선 배드엔딩 미리보기</button>
-                   <button id="btn-preview-prison-ending" class="danger" style="width:100%;margin-top:6px;">⚖️ 무기징역 엔딩 미리보기</button>
-                   <label style="font-size:11px;color:var(--muted);margin-top:4px;cursor:pointer;"><input type="checkbox" id="chk-tut-debug" ${tutDebug ? 'checked' : ''} /> 🐛 튜토리얼 디버그</label>
-                   <label style="font-size:11px;color:var(--muted);margin-top:4px;cursor:pointer;"><input type="checkbox" id="chk-footprint" ${showFootprint ? 'checked' : ''} /> 📐 풋프린트 표시</label>`
-                : ''
-            }
           </div>
         </aside>
 
@@ -3451,17 +3697,16 @@ function renderPlaying(): void {
     render();
   });
 
-  document.getElementById('spd-0')?.addEventListener('click', () => {
-    advanceTutorialIf('speed_0');
-    setSpeed(0);
+  document.getElementById('turn-1')?.addEventListener('click', () => {
+    advanceTutorialIf('turn_1');
+    advanceTurns(1);
   });
-  document.getElementById('spd-05')?.addEventListener('click', () => setSpeed(0.5));
-  document.getElementById('spd-1')?.addEventListener('click', () => {
-    advanceTutorialIf('speed_1');
-    setSpeed(1);
+  document.getElementById('turn-2')?.addEventListener('click', () => advanceTurns(2));
+  document.getElementById('turn-5')?.addEventListener('click', () => {
+    advanceTutorialIf('turn_5');
+    advanceTurns(5);
   });
-  document.getElementById('spd-2')?.addEventListener('click', () => setSpeed(2));
-  document.getElementById('spd-4')?.addEventListener('click', () => setSpeed(4));
+  document.getElementById('turn-10')?.addEventListener('click', () => advanceTurns(10));
 
   document.getElementById('btn-manual-reset')?.addEventListener('click', () => {
     setSpeed(0);
@@ -3603,6 +3848,15 @@ function renderPlaying(): void {
   document.getElementById('btn-hire-procure')?.addEventListener('click', () => {
     if (!state.procurement) state.procurement = { hired: true, monthlySalary: 5000000, targetStock: {} };
     else state.procurement.hired = true;
+    // 채용 시 모두 '끔' 상태면 공장 가동 중인 업종(없으면 선택 업종)에 자동으로 '🤖 자동(-1)' 설정
+    const anyOn = data.industries.some((i) => (state.procurement?.targetStock?.[i.id] ?? 0) !== 0);
+    if (!anyOn) {
+      const activeFactoryInds = state.businesses.filter((b) => b.factories > 0).map((b) => b.industryId);
+      const targets = activeFactoryInds.length > 0 ? activeFactoryInds : [selectedIndustryId];
+      targets.forEach((id) => {
+        state.procurement!.targetStock[id] = -1;
+      });
+    }
     saveGame(state);
     render();
   });
@@ -3744,33 +3998,36 @@ function renderPlaying(): void {
     const ind = data.industries.find((i) => i.id === selectedIndustryId) ?? data.industries[0];
     const biz = state.businesses.find((b) => b.industryId === ind.id);
     if (!biz) return;
-    const pBal = data.balance.planning ?? { rdCost: 400_000_000, rdSuccessProb: 0.55, rdQualityGain: 10, brandAdCost: 300_000_000, brandAdGain: 8 };
-    if (state.corpCash < pBal.rdCost) {
-      state.logs.unshift({ month: state.month, text: `⚠️ 법인 자금이 부족해 R&D 연구를 시작할 수 없습니다. (필요: ${formatKRW(pBal.rdCost)})`, type: 'warn' });
+    const pBal = data.balance.planning ?? { rdCost: 400_000_000, rdSuccessProb: 0.5, rdQualityGain: 6, brandAdCost: 300_000_000, brandAdGain: 5 };
+    const actualRdCost = calcDynamicRdCost(pBal.rdCost, biz.quality);
+    if (state.corpCash < actualRdCost) {
+      state.logs.unshift({ month: state.month, text: `⚠️ 법인 자금이 부족해 R&D 연구를 시작할 수 없습니다. (필요: ${formatKRW(actualRdCost)})`, type: 'warn' });
       render();
       return;
     }
-    state.corpCash -= pBal.rdCost;
+    state.corpCash -= actualRdCost;
     planningAnimState = 'rd';
     window.setTimeout(() => {
       planningAnimState = 'none';
     }, 1200);
-    if (Math.random() < pBal.rdSuccessProb) {
+    const ceoEffRd = getCeoConditionEffects(state);
+    const actualRdProb = Math.max(0.15, Math.min(0.95, pBal.rdSuccessProb + ceoEffRd.rdProbDelta));
+    if (Math.random() < actualRdProb) {
       biz.quality = Math.min(100, Number((biz.quality + pBal.rdQualityGain).toFixed(1)));
-      state.logs.unshift({ month: state.month, text: `🔬 [${ind.name}] R&D 품질 연구 성공! (품질 +${pBal.rdQualityGain}, -${formatKRW(pBal.rdCost)})`, type: 'good' });
-      const imitator = (state.competitors ?? []).find((c) => c.industryId === ind.id && c.personality === '모방형');
+      state.logs.unshift({ month: state.month, text: `🔬 [${ind.name}] R&D 품질 연구 성공! (품질 +${pBal.rdQualityGain}, -${formatKRW(actualRdCost)})`, type: 'good' });
+      const imitator = (state.competitors ?? []).find((c) => c.industryId === ind.id && c.personality === '모방형' && !c.mergedByPlayer && !c.bankrupt);
       if (imitator) {
-        imitator.quality = Math.min(100, imitator.quality + 5);
+        imitator.quality = Math.min(100, imitator.quality + 3);
         imitator.lastAction = '플레이어의 신기술을 모방한 제품을 출시했습니다!';
       }
       saveGame(state);
       render();
       playResearcherVideo(true, `🎉 [${ind.name}] R&D 연구 대성공! (품질 +${pBal.rdQualityGain})`);
     } else {
-      state.logs.unshift({ month: state.month, text: `💥 [${ind.name}] R&D 품질 연구가 실패했습니다. (-${formatKRW(pBal.rdCost)})`, type: 'warn' });
+      state.logs.unshift({ month: state.month, text: `💥 [${ind.name}] R&D 품질 연구가 실패했습니다. (-${formatKRW(actualRdCost)})`, type: 'warn' });
       saveGame(state);
       render();
-      playResearcherVideo(false, `💥 [${ind.name}] R&D 연구 실패... (-${formatKRW(pBal.rdCost)})`);
+      playResearcherVideo(false, `💥 [${ind.name}] R&D 연구 실패... (-${formatKRW(actualRdCost)})`);
     }
   });
 
@@ -3778,20 +4035,22 @@ function renderPlaying(): void {
     const ind = data.industries.find((i) => i.id === selectedIndustryId) ?? data.industries[0];
     const biz = state.businesses.find((b) => b.industryId === ind.id);
     if (!biz) return;
-    const pBal = data.balance.planning ?? { rdCost: 400_000_000, rdSuccessProb: 0.55, rdQualityGain: 10, brandAdCost: 300_000_000, brandAdGain: 8 };
-    if (state.corpCash < pBal.brandAdCost) {
-      state.logs.unshift({ month: state.month, text: `⚠️ 법인 자금이 부족해 브랜드 광고를 집행할 수 없습니다. (필요: ${formatKRW(pBal.brandAdCost)})`, type: 'warn' });
+    const pBal = data.balance.planning ?? { rdCost: 400_000_000, rdSuccessProb: 0.5, rdQualityGain: 6, brandAdCost: 300_000_000, brandAdGain: 5 };
+    const actualBrandCost = calcDynamicBrandAdCost(pBal.brandAdCost, biz.brand);
+    if (state.corpCash < actualBrandCost) {
+      state.logs.unshift({ month: state.month, text: `⚠️ 법인 자금이 부족해 브랜드 광고를 집행할 수 없습니다. (필요: ${formatKRW(actualBrandCost)})`, type: 'warn' });
       render();
       return;
     }
-    state.corpCash -= pBal.brandAdCost;
-    biz.brand = Math.min(100, Number((biz.brand + pBal.brandAdGain).toFixed(1)));
+    state.corpCash -= actualBrandCost;
+    const bCap = biz.vipLockIn ? 120 : 100;
+    biz.brand = Math.min(bCap, Number((biz.brand + pBal.brandAdGain).toFixed(1)));
     biz.lastBrandAdMonth = state.month;
     planningAnimState = 'brand';
     window.setTimeout(() => {
       planningAnimState = 'none';
     }, 1200);
-    state.logs.unshift({ month: state.month, text: `📣 [${ind.name}] 브랜드 광고 캠페인 집행 완료! (브랜드 +${pBal.brandAdGain}, -${formatKRW(pBal.brandAdCost)})`, type: 'good' });
+    state.logs.unshift({ month: state.month, text: `📣 [${ind.name}] 브랜드 광고 캠페인 집행 완료! (브랜드 +${pBal.brandAdGain}, -${formatKRW(actualBrandCost)})`, type: 'good' });
     saveGame(state);
     render();
     playBrandAdVideo(ind.id, `📣 [${ind.name}] 브랜드 광고 캠페인 온에어! (브랜드 +${pBal.brandAdGain})`);
@@ -3812,6 +4071,28 @@ function renderPlaying(): void {
 
   const ind = data.industries.find((i) => i.id === selectedIndustryId) ?? data.industries[0];
   const biz = state.businesses.find((b) => b.industryId === ind.id);
+  const gridBiz = state.businesses.find((x) => !x.secondary) ?? state.businesses[0] ?? biz;
+
+  document.querySelectorAll<HTMLElement>('.btn-tri-ind').forEach((card) => {
+    card.addEventListener('click', () => {
+      const targetInd = card.dataset.ind as 'apparel' | 'electronics' | 'food' | undefined;
+      if (!targetInd) return;
+      selectedIndustryId = targetInd;
+      gridIndustryFilter = gridIndustryFilter === targetInd ? 'all' : targetInd;
+      render();
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('.btn-grid-filter').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const f = btn.dataset.filter as 'all' | 'apparel' | 'electronics' | 'food' | undefined;
+      if (f) {
+        gridIndustryFilter = f;
+        if (f !== 'all') selectedIndustryId = f;
+        render();
+      }
+    });
+  });
 
   document.getElementById('btn-start-biz')?.addEventListener('click', () => {
     state.businesses.push(createBusinessUnit(ind));
@@ -3826,7 +4107,7 @@ function renderPlaying(): void {
     isoShipRafId = null;
   }
 
-  if (biz) {
+  if (gridBiz) {
     const isoCanvas = document.getElementById('iso-grid-canvas') as HTMLCanvasElement | null;
     if (isoCanvas) {
       const selDefGhost = data.buildings.find((d) => d.type === selectedBuildingType);
@@ -3834,7 +4115,7 @@ function renderPlaying(): void {
       const drawIso = () => {
         isoOrigin = renderIsoGridCanvas(
           isoCanvas,
-          biz.grid ?? [],
+          gridBiz.grid ?? [],
           data.buildings,
           selectedGridBuildingId,
           isoHoverTile,
@@ -3843,8 +4124,9 @@ function renderPlaying(): void {
           showFootprint,
           drawIso,
           data.map,
-          biz.clearedForests,
-          biz.purchasedLand
+          gridBiz.clearedForests,
+          gridBiz.purchasedLand,
+          gridIndustryFilter
         );
       };
       drawIso();
@@ -3881,23 +4163,23 @@ function renderPlaying(): void {
         const rows = data.map?.length || 8;
         const t = screenToTile(e.clientX - rect.left, e.clientY - rect.top, isoOrigin.originX, isoOrigin.originY, cols, rows);
         if (!t) return;
-        const terrain = getEffectiveTileType(data.map, biz.clearedForests, t.gx, t.gy);
+        const terrain = getEffectiveTileType(data.map, gridBiz.clearedForests, t.gx, t.gy);
         if (terrain === 'port') {
           portModalOpen = true;
           render();
           return;
         }
-        const existing = (biz.grid ?? []).find((g) => g.x === t.gx && g.y === t.gy);
+        const existing = (gridBiz.grid ?? []).find((g) => g.x === t.gx && g.y === t.gy);
         if (existing) {
           selectedGridBuildingId = existing.id;
           render();
           return;
         }
         if (movingBuildingId) {
-          const mvB = (biz.grid ?? []).find((g) => g.id === movingBuildingId);
+          const mvB = (gridBiz.grid ?? []).find((g) => g.id === movingBuildingId);
           const mvDef = mvB ? data.buildings.find((d) => d.type === mvB.type) : null;
           if (mvB && mvDef) {
-            moveBuildingOnGrid(state, biz, mvDef, mvB.id, t.gx, t.gy, data.balance.moveCostRatio ?? 0.1);
+            moveBuildingOnGrid(state, gridBiz, mvDef, mvB.id, t.gx, t.gy, data.balance.moveCostRatio ?? 0.1);
             movingBuildingId = null;
             saveGame(state);
             render();
@@ -3909,7 +4191,7 @@ function renderPlaying(): void {
           if (terrain === 'forest') {
             pendingLandAction = { x: t.gx, y: t.gy, kind: 'forest', cost };
             render();
-          } else if (terrain === 'land' && !biz.purchasedLand?.includes(`${t.gx},${t.gy}`) && t.gx !== 5 && t.gy !== 3) {
+          } else if (terrain === 'land' && !gridBiz.purchasedLand?.includes(`${t.gx},${t.gy}`) && t.gx !== 5 && t.gy !== 3) {
             pendingLandAction = { x: t.gx, y: t.gy, kind: 'land', cost };
             render();
           }
@@ -3917,9 +4199,17 @@ function renderPlaying(): void {
         }
         const def = data.buildings.find((d) => d.type === selectedBuildingType);
         if (def) {
-          const res = placeBuildingOnGrid(state, biz, def, t.gx, t.gy, data.map);
+          const res = placeBuildingOnGrid(state, gridBiz, def, t.gx, t.gy, data.map);
           if (res.ok) {
-            lastPlacedUndo = { indId: biz.industryId, buildingId: res.msg, month: state.month, cost: def.cost };
+            if (def.type === 'factory') {
+              const placedF = (gridBiz.grid ?? []).find((g) => g.id === res.msg);
+              const targetRec = gridIndustryFilter !== 'all' ? gridIndustryFilter : selectedIndustryId;
+              if (placedF && targetRec) {
+                placedF.recipeId = targetRec;
+                syncRecipeBusinesses(state, data.industries);
+              }
+            }
+            lastPlacedUndo = { indId: gridBiz.industryId, buildingId: res.msg, month: state.month, cost: def.cost };
             advanceTutorialIf('grid_placed');
           }
           saveGame(state);
@@ -3949,10 +4239,10 @@ function renderPlaying(): void {
         const x = Number(btn.dataset.gx);
         const y = Number(btn.dataset.gy);
         if (movingBuildingId) {
-          const mvB = (biz.grid ?? []).find((g) => g.id === movingBuildingId);
+          const mvB = (gridBiz.grid ?? []).find((g) => g.id === movingBuildingId);
           const mvDef = mvB ? data.buildings.find((d) => d.type === mvB.type) : null;
           if (mvB && mvDef) {
-            moveBuildingOnGrid(state, biz, mvDef, mvB.id, x, y, data.balance.moveCostRatio ?? 0.1);
+            moveBuildingOnGrid(state, gridBiz, mvDef, mvB.id, x, y, data.balance.moveCostRatio ?? 0.1);
             movingBuildingId = null;
             saveGame(state);
             render();
@@ -3961,9 +4251,9 @@ function renderPlaying(): void {
         }
         const def = data.buildings.find((d) => d.type === selectedBuildingType);
         if (def) {
-          const res = placeBuildingOnGrid(state, biz, def, x, y);
+          const res = placeBuildingOnGrid(state, gridBiz, def, x, y);
           if (res.ok) {
-            lastPlacedUndo = { indId: biz.industryId, buildingId: res.msg, month: state.month, cost: def.cost };
+            lastPlacedUndo = { indId: gridBiz.industryId, buildingId: res.msg, month: state.month, cost: def.cost };
             advanceTutorialIf('grid_placed');
           }
           saveGame(state);
@@ -3972,11 +4262,11 @@ function renderPlaying(): void {
       });
     });
     document.getElementById('btn-grid-undo')?.addEventListener('click', () => {
-      if (lastPlacedUndo && lastPlacedUndo.month === state.month && lastPlacedUndo.indId === biz.industryId) {
-        const b = (biz.grid ?? []).find((g) => g.id === lastPlacedUndo!.buildingId);
+      if (lastPlacedUndo && lastPlacedUndo.month === state.month && lastPlacedUndo.indId === gridBiz.industryId) {
+        const b = (gridBiz.grid ?? []).find((g) => g.id === lastPlacedUndo!.buildingId);
         const def = b ? data.buildings.find((d) => d.type === b.type) : null;
         if (b && def) {
-          demolishBuildingOnGrid(state, biz, def, b.id, 1.0); // 100% 환불
+          demolishBuildingOnGrid(state, gridBiz, def, b.id, 1.0); // 100% 환불
           lastPlacedUndo = null;
           saveGame(state);
           render();
@@ -3988,10 +4278,10 @@ function renderPlaying(): void {
       render();
     });
     document.getElementById('btn-grid-demolish')?.addEventListener('click', () => {
-      const selB = (biz.grid ?? []).find((g) => g.id === selectedGridBuildingId);
+      const selB = (gridBiz.grid ?? []).find((g) => g.id === selectedGridBuildingId);
       const def = selB ? data.buildings.find((d) => d.type === selB.type) : null;
       if (selB && def) {
-        demolishBuildingOnGrid(state, biz, def, selB.id, data.balance.demolishRefundRatio ?? 0.5);
+        demolishBuildingOnGrid(state, gridBiz, def, selB.id, data.balance.demolishRefundRatio ?? 0.5);
         selectedGridBuildingId = null;
         saveGame(state);
         render();
@@ -3999,7 +4289,7 @@ function renderPlaying(): void {
     });
     document.querySelectorAll<HTMLButtonElement>('.btn-factory-recipe').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const selB = (biz.grid ?? []).find((g) => g.id === selectedGridBuildingId);
+        const selB = (gridBiz.grid ?? []).find((g) => g.id === selectedGridBuildingId);
         if (selB) {
           selB.recipeId = btn.dataset.rec ?? 'apparel';
           syncRecipeBusinesses(state, data.industries);
@@ -4010,10 +4300,10 @@ function renderPlaying(): void {
     });
 
     document.getElementById('btn-grid-upgrade')?.addEventListener('click', () => {
-      const selB = (biz.grid ?? []).find((g) => g.id === selectedGridBuildingId);
+      const selB = (gridBiz.grid ?? []).find((g) => g.id === selectedGridBuildingId);
       const def = selB ? data.buildings.find((d) => d.type === selB.type) : null;
       if (selB && def) {
-        upgradeBuildingOnGrid(state, biz, def, selB.id);
+        upgradeBuildingOnGrid(state, gridBiz, def, selB.id);
         saveGame(state);
         render();
       }
@@ -4274,13 +4564,101 @@ function renderPlaying(): void {
     render();
   });
 
-  // 경쟁사 적대적 M&A 및 주식 매수 바로가기
+  document.getElementById('btn-toggle-vip-lockin')?.addEventListener('click', () => {
+    const ind = data.industries.find((i) => i.id === selectedIndustryId) ?? data.industries[0];
+    const biz = state.businesses.find((b) => b.industryId === ind.id);
+    if (!biz) return;
+    if (!biz.vipLockIn && biz.brand < 70) return;
+    biz.vipLockIn = !biz.vipLockIn;
+    state.logs.unshift({
+      month: state.month,
+      text: biz.vipLockIn
+        ? `💎 [${ind.name}] VIP 충성고객 락인을 가동했습니다! (브랜드 상한 120 · 최소 점유율 32% 방어)`
+        : `💎 [${ind.name}] VIP 충성고객 락인을 해제했습니다.`,
+      type: biz.vipLockIn ? 'good' : 'info',
+    });
+    saveGame(state);
+    render();
+  });
+
+  document.getElementById('btn-toggle-auto-throttle')?.addEventListener('click', () => {
+    const ind = data.industries.find((i) => i.id === selectedIndustryId) ?? data.industries[0];
+    const biz = state.businesses.find((b) => b.industryId === ind.id);
+    if (!biz) return;
+    biz.autoThrottleProd = biz.autoThrottleProd === false ? true : false;
+    saveGame(state);
+    render();
+  });
+
+  // 경쟁사 3단계 경영권 행사 (간섭 / 자회사 / 파산 유도 / 완전 흡수합병)
+  document.querySelectorAll<HTMLButtonElement>('.btn-comp-pressure').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const cid = btn.dataset.cid;
+      if (!cid) return;
+      const res = pressureCompetitor(state, cid, data.balance);
+      showTierToast(res.msg);
+      if (state.surveillance >= 100) {
+        state.phase = 'prison';
+        endingCutIdx = 0;
+        prisonArrestBannerDone = false;
+      }
+      saveGame(state);
+      render();
+    });
+  });
   document.querySelectorAll<HTMLButtonElement>('.btn-comp-ma').forEach((btn) => {
     btn.addEventListener('click', () => {
       const cid = btn.dataset.cid;
       if (!cid) return;
       const res = acquireCompetitor(state, cid, data.balance);
-      alert(res.msg);
+      showTierToast(res.msg);
+      saveGame(state);
+      render();
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>('.btn-comp-bankrupt').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const cid = btn.dataset.cid;
+      if (!cid) return;
+      const res = bankruptCompetitor(state, cid, data.balance);
+      const compSeed = data.competitors.find((c) => c.id === cid);
+      const compState = (state.competitors ?? []).find((c) => c.id === cid);
+      if (res.ok && compSeed?.bankruptImage) {
+        competitorTakeoverPopup = {
+          compName: compState?.name ?? compSeed.name,
+          kind: 'bankrupt',
+          image: compSeed.bankruptImage,
+          msg: res.msg,
+        };
+      } else {
+        showTierToast(res.msg);
+      }
+      if (state.surveillance >= 100) {
+        state.phase = 'prison';
+        endingCutIdx = 0;
+        prisonArrestBannerDone = false;
+      }
+      saveGame(state);
+      render();
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>('.btn-comp-merge').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const cid = btn.dataset.cid;
+      if (!cid) return;
+      const res = mergeCompetitor(state, cid, data.balance);
+      const compSeed = data.competitors.find((c) => c.id === cid);
+      const compState = (state.competitors ?? []).find((c) => c.id === cid);
+      if (res.ok && compSeed?.bankruptImage) {
+        competitorTakeoverPopup = {
+          compName: compState?.name ?? compSeed.name,
+          kind: 'merge',
+          image: compSeed.bankruptImage,
+          msg: res.msg,
+        };
+      } else {
+        showTierToast(res.msg);
+      }
       saveGame(state);
       render();
     });
@@ -4437,6 +4815,13 @@ function renderPlaying(): void {
       tutRafId = requestAnimationFrame(trackLoop);
     };
     tutRafId = requestAnimationFrame(trackLoop);
+  }
+
+  if (competitorTakeoverPopup) {
+    document.getElementById('btn-comp-takeover-ok')?.addEventListener('click', () => {
+      competitorTakeoverPopup = null;
+      render();
+    });
   }
 
   if (antagonistResultPopup) {
@@ -5078,6 +5463,17 @@ function render(): void {
   }
 }
 
+function syncStockMetadata(s: GameState): void {
+  for (const st of s.stocks) {
+    const seed = data.stocks.find((x) => x.id === st.id);
+    if (seed) {
+      st.name = seed.name;
+      st.sector = seed.sector;
+      if (seed.logo) st.logo = seed.logo;
+    }
+  }
+}
+
 async function loadStateForAccount(user: AuthUserInfo | null): Promise<void> {
   if (timerId !== null) {
     window.clearInterval(timerId);
@@ -5095,6 +5491,7 @@ async function loadStateForAccount(user: AuthUserInfo | null): Promise<void> {
   if (state.stocks.length === 0 || state.stocks.length > data.stocks.length + 1) {
     state.stocks = createInitialStocks(data.stocks);
   }
+  syncStockMetadata(state);
   if (!Array.isArray(state.competitors) || state.competitors.length === 0) {
     state.competitors = createInitialCompetitors(data.competitors);
   }
@@ -5108,6 +5505,7 @@ async function bootstrap(): Promise<void> {
   if (state.stocks.length === 0 || state.stocks.length > data.stocks.length + 1) {
     state.stocks = createInitialStocks(data.stocks);
   }
+  syncStockMetadata(state);
   if (!Array.isArray(state.competitors) || state.competitors.length === 0) {
     state.competitors = createInitialCompetitors(data.competitors);
   }

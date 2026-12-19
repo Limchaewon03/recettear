@@ -83,9 +83,21 @@
     "hintIfIdle": "상단에서 '🏭 공장 (8억 원)'을 선택한 뒤 회색 타일을 클릭해 배치하세요."
   },
   {
-    "id": "ch3_4",
+    "id": "ch3_3b",
     "chapter": "Chapter 3. 첫 사업 만들기",
     "step": 8,
+    "targetSelector": "#factory-recipe-box",
+    "title": "공장 클릭 → 생산할 물품 선택하기",
+    "text": "공장을 짓기만 하면 끝이 아니야! 방금 지은 공장을 클릭한 뒤 여기 '제조업 가이드'에서 생산할 물품(의류·전자기기·식품)을 꼭 선택해 줘야 해!",
+    "detail": "내가 항구에서 사둔 원자재와 공장의 생산 품목이 일치해야 제품이 생산됩니다. 언제든 공장을 클릭해 품목을 바꿀 수 있어요.",
+    "allowManualNext": true,
+    "advanceOn": null,
+    "hintIfIdle": "강조된 생산 품목 선택창에서 원하는 품목을 확인한 뒤 '다음 ▶'을 눌러주세요."
+  },
+  {
+    "id": "ch3_4",
+    "chapter": "Chapter 3. 첫 사업 만들기",
+    "step": 9,
     "targetSelector": ".btn-hire-role",
     "title": "직원 채용 & 가동률",
     "text": "공장 1동당 권장 인원은 20명이야! '+5명' 버튼을 눌러 공장직원·매장직원·연구원을 뽑아보자.",
@@ -97,7 +109,7 @@
   {
     "id": "ch3_5",
     "chapter": "Chapter 3. 첫 사업 만들기",
-    "step": 9,
+    "step": 10,
     "targetSelector": ".rng-price",
     "title": "가격·마케팅 슬라이더",
     "text": "판매가 슬라이더를 움직여서 예상 판매량과 예상 이익이 어떻게 바뀌는지 확인해 봐!",
@@ -109,7 +121,7 @@
   {
     "id": "ch4_1",
     "chapter": "Chapter 4. 시장 분석 · 경쟁사 · 제품 기획",
-    "step": 10,
+    "step": 11,
     "targetSelector": ".flow-diagram",
     "title": "돈 흐름 다이어그램 & 손익 확인",
     "text": "좋아! 돈 흐름 다이어그램에서 원자재 → 공장 생산 → 재고 → 판매 → 순이익 흐름을 한눈에 볼 수 있어.",
@@ -121,7 +133,7 @@
   {
     "id": "ch4_2",
     "chapter": "Chapter 4. 시장 분석 · 경쟁사 · 제품 기획",
-    "step": 11,
+    "step": 12,
     "targetSelector": "[data-bsub='market']",
     "title": "시장 분석 탭 열기",
     "text": "이번엔 '📊 시장 분석' 서브 탭을 눌러서 업종별 시장 규모와 빈틈을 확인해 보자!",
@@ -132,7 +144,7 @@
   {
     "id": "ch4_2_desc",
     "chapter": "Chapter 4. 시장 분석 · 경쟁사 · 제품 기획",
-    "step": 12,
+    "step": 13,
     "targetSelector": "#market-analysis-wrap",
     "title": "시장 분석 & 시장조사 설명",
     "text": "여기서는 패션·전자·식품의 월 수요, 평균 가격, 경쟁 강도를 볼 수 있어! '🔍 조사(3,000만)'를 누르면 잠겨 있는 경쟁사 평균 품질과 브랜드가 공개돼.",
@@ -144,7 +156,7 @@
   {
     "id": "ch4_3",
     "chapter": "Chapter 4. 시장 분석 · 경쟁사 · 제품 기획",
-    "step": 13,
+    "step": 14,
     "targetSelector": "[data-bsub='competitors']",
     "title": "경쟁사 AI 탭 열기",
     "text": "다음은 '🏢 경쟁사 AI' 서브 탭을 눌러봐!",
@@ -155,7 +167,7 @@
   {
     "id": "ch4_3_desc",
     "chapter": "Chapter 4. 시장 분석 · 경쟁사 · 제품 기획",
-    "step": 14,
+    "step": 15,
     "targetSelector": "#competitors-panel",
     "title": "경쟁사 AI 현황 설명",
     "text": "아리아드네·유리 전자·마리오우·집게 홀딩스 등 6개 경쟁사가 매달 가격·품질·브랜드를 바꾸며 경쟁해! 점유율과 가격 옆의 ▲▼ 화살표로 변화를 체크해.",
@@ -165,9 +177,60 @@
     "hintIfIdle": "경쟁사 현황을 확인한 뒤 '다음 ▶'을 눌러주세요."
   },
   {
+    "id": "ch4_3b",
+    "chapter": "Chapter 4. 시장 분석 · 경쟁사 · 제품 기획",
+    "step": 16,
+    "targetSelector": "#competitors-panel",
+    "title": "경쟁사 파산 유도 & 적대적 M&A",
+    "text": "경쟁사 주식을 사 모으면 경영권을 뺏어 파산시킬 수 있어! 아래 3단계 순서대로 진행해 봐!",
+    "detail": "지분 75% 이상을 모으면 파산 유도 없이 바로 완전 흡수합병할 수 있습니다. (단, 파산 유도는 감시 게이지 +12 상승)",
+    "stepBadges": [
+      "① 지분 25% 경영 간섭",
+      "② 지분 51% 파산 유도",
+      "③ 완전 흡수합병"
+    ],
+    "previewImages": [
+      {
+        "src": "/images/bankrupt/comp_ariadne_bankrupt.jpg",
+        "caption": "아리아드네 패션 파산"
+      },
+      {
+        "src": "/images/bankrupt/comp_yuri_bankrupt.jpg",
+        "caption": "유리 전자 파산"
+      }
+    ],
+    "allowManualNext": true,
+    "advanceOn": null,
+    "hintIfIdle": "경쟁사 파산 3단계와 예시를 확인한 뒤 '다음 ▶'을 눌러주세요."
+  },
+  {
+    "id": "ch4_3c",
+    "chapter": "Chapter 4. 시장 분석 · 경쟁사 · 제품 기획",
+    "step": 17,
+    "targetSelector": "#competitors-panel",
+    "title": "시장 독점 & 신생 스타트업 출범",
+    "text": "한 업종의 경쟁사를 모두 합병해 12개월 이상 독점하면, 빈틈을 노린 정체불명의 '신생 스타트업'이 출범해 주식 시장에 신규 상장돼!",
+    "detail": "신생 스타트업은 벤처캐피탈(VC) 지원으로 파산 유도가 통하지 않고 회복도 매우 빠릅니다. 실력 경쟁이나 지분 75% 매집으로 제압하세요!",
+    "previewImages": [
+      {
+        "src": "/images/characters/퀀텀 랩스_경쟁사3.png",
+        "caption": "??? (신생 도전자)",
+        "silhouette": true
+      },
+      {
+        "src": "/images/characters/알몸의미학_경쟁사6.png",
+        "caption": "??? (신생 도전자)",
+        "silhouette": true
+      }
+    ],
+    "allowManualNext": true,
+    "advanceOn": null,
+    "hintIfIdle": "신생 기업 실루엣과 등장 조건을 확인한 뒤 '다음 ▶'을 눌러주세요."
+  },
+  {
     "id": "ch4_4",
     "chapter": "Chapter 4. 시장 분석 · 경쟁사 · 제품 기획",
-    "step": 15,
+    "step": 18,
     "targetSelector": "[data-bsub='planning']",
     "title": "제품 기획 탭 열기",
     "text": "이번엔 '🧪 제품 기획' 서브 탭을 눌러볼까?",
@@ -178,7 +241,7 @@
   {
     "id": "ch4_4_desc",
     "chapter": "Chapter 4. 시장 분석 · 경쟁사 · 제품 기획",
-    "step": 16,
+    "step": 19,
     "targetSelector": "#planning-panel",
     "title": "제품 기획 (R&D & 브랜드 광고) 설명",
     "text": "품질은 3개월마다 노후화로 떨어지고, 브랜드는 4개월 이상 광고를 안 하면 하락해! 여기서 R&D 품질 연구(4억)와 브랜드 광고(3억)로 업종별 경쟁력을 키워줘.",
@@ -190,7 +253,7 @@
   {
     "id": "ch5_1",
     "chapter": "Chapter 5. 주식 투자",
-    "step": 17,
+    "step": 20,
     "targetSelector": "[data-tab='stock']",
     "title": "주식 탭 열기",
     "text": "이번엔 '③ 주식' 탭을 눌러서 13개 상장사 시세를 확인해 보자!",
@@ -201,7 +264,7 @@
   {
     "id": "ch5_2",
     "chapter": "Chapter 5. 주식 투자",
-    "step": 18,
+    "step": 21,
     "targetSelector": "#btn-buy-qty",
     "title": "주식 1회 매수하기",
     "text": "마음에 드는 종목을 고른 뒤 '매수하기' 버튼을 눌러 주식을 사봐! 한국식이라 상승은 빨강, 하락은 파랑이야.",
@@ -213,7 +276,7 @@
   {
     "id": "ch5_3",
     "chapter": "Chapter 5. 주식 투자",
-    "step": 19,
+    "step": 22,
     "targetSelector": "#btn-sell-qty",
     "title": "주식 매도 & 수수료 확인",
     "text": "이번엔 '매도하기' 버튼을 눌러 팔아볼까? 매도 시 수수료(0.15%)와 세금(0.2%)이 빠지는 걸 기억해!",
@@ -224,7 +287,7 @@
   {
     "id": "ch6_1",
     "chapter": "Chapter 6. 위험 관리",
-    "step": 20,
+    "step": 23,
     "targetSelector": "[data-stat='stress']",
     "title": "스트레스·평판 확인",
     "text": "왼쪽의 '스트레스 ⓘ'를 클릭해서 구간별 페널티를 확인해 봐!",
@@ -235,7 +298,7 @@
   {
     "id": "ch6_2",
     "chapter": "Chapter 6. 위험 관리",
-    "step": 21,
+    "step": 24,
     "targetSelector": "#btn-rest",
     "title": "술 마시기로 스트레스 풀기",
     "text": "'🍺 술 마시기' 버튼을 눌러 스트레스를 낮춰보자! 단, 연속으로 마시거나 과음하면 다음 달 숙취로 효율이 떨어져.",
@@ -246,7 +309,7 @@
   {
     "id": "ch6_3",
     "chapter": "Chapter 6. 위험 관리",
-    "step": 22,
+    "step": 25,
     "targetSelector": "[data-tab='exploits']",
     "title": "전략/허점 탭 열기",
     "text": "이제 '④ 전략/허점' 탭을 눌러서 어떤 수단들이 있는지 구경해 보자!",
@@ -257,7 +320,7 @@
   {
     "id": "ch6_3_desc",
     "chapter": "Chapter 6. 위험 관리",
-    "step": 23,
+    "step": 26,
     "targetSelector": "#exploits-panel",
     "title": "전략/허점 & 감시 게이지 설명",
     "text": "주가조작·분식회계·매점매석 같은 고위험 전략은 큰돈을 벌 수 있지만 감시 게이지가 올라 적발 시 막대한 과징금을 물어! 반면 '합법적 자사주 매입'은 안전하게 감시를 낮춰줘.",
@@ -269,7 +332,7 @@
   {
     "id": "ch7_1",
     "chapter": "Chapter 7. 핵심 3줄 요약 & 마무리",
-    "step": 24,
+    "step": 27,
     "targetSelector": "#btn-glossary",
     "title": "🎉 튜토리얼 완료 — 핵심 3줄 요약",
     "text": "① 항구에서 원자재를 확보(또는 자동매입)하고 공장·매장·직원을 맞춰 사업 흑자를 만드세요.\n② 품질(R&D)과 브랜드(광고)를 꾸준히 관리하고, 남는 법인 현금은 주식·자사주(IPO)에 투자해 복리(연 10%)를 이기세요.\n③ 10개월 종합 뉴스·15개월 회사 리포트를 챙기며 50년 만기 부채를 청산하면 해피엔딩! 궁금할 땐 '?'를 누르세요.",

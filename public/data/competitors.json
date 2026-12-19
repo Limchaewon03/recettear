@@ -48,7 +48,7 @@
     "brand": 50,
     "cash": 15000000000,
     "stockId": "STK06",
-    "logo": "/images/characters/마리오_경쟁사",
+    "logo": "/images/characters/마리오우_경쟁사.png",
     "bankruptImage": "/images/bankrupt/comp_igi_bankrupt.jpg"
   },
   {
@@ -61,7 +61,7 @@
     "brand": 60,
     "cash": 12000000000,
     "stockId": "STK05",
-    "logo": "/images/characters/집게사장_경쟁사",
+    "logo": "/images/characters/집게사장_경쟁사프로필.png",
     "bankruptImage": "/images/bankrupt/comp_krabs_bankrupt.jpg"
   },
   {

@@ -9,7 +9,8 @@
     "brand": 70,
     "cash": 18000000000,
     "stockId": "STK01",
-    "logo": "/images/characters/프랑_프로필.png"
+    "logo": "/images/characters/프랑_프로필.png",
+    "bankruptImage": "/images/bankrupt/comp_ariadne_bankrupt.jpg"
   },
   {
     "id": "comp_leezy",
@@ -21,7 +22,8 @@
     "brand": 45,
     "cash": 9000000000,
     "stockId": "STK02",
-    "logo": "/images/characters/이지_프로필.png"
+    "logo": "/images/characters/이지_프로필.png",
+    "bankruptImage": "/images/bankrupt/comp_leezy_bankrupt.jpg"
   },
   {
     "id": "comp_yuri",
@@ -33,7 +35,8 @@
     "brand": 72,
     "cash": 25000000000,
     "stockId": "STK07",
-    "logo": "/images/characters/루세트_유리전자.png"
+    "logo": "/images/characters/루세트_유리전자.png",
+    "bankruptImage": "/images/bankrupt/comp_yuri_bankrupt.jpg"
   },
   {
     "id": "comp_igi",
@@ -45,7 +48,8 @@
     "brand": 50,
     "cash": 15000000000,
     "stockId": "STK06",
-    "logo": "/images/characters/마리오_경쟁사"
+    "logo": "/images/characters/마리오_경쟁사",
+    "bankruptImage": "/images/bankrupt/comp_igi_bankrupt.jpg"
   },
   {
     "id": "comp_krabs",
@@ -57,7 +61,8 @@
     "brand": 60,
     "cash": 12000000000,
     "stockId": "STK05",
-    "logo": "/images/characters/집게사장_경쟁사"
+    "logo": "/images/characters/집게사장_경쟁사",
+    "bankruptImage": "/images/bankrupt/comp_krabs_bankrupt.jpg"
   },
   {
     "id": "comp_fresh",
@@ -69,6 +74,7 @@
     "brand": 55,
     "cash": 10000000000,
     "stockId": "STK22",
-    "logo": "/images/characters/루세트_푸드.png"
+    "logo": "/images/characters/루세트_푸드.png",
+    "bankruptImage": "/images/bankrupt/comp_fresh_bankrupt.jpg"
   }
 ]

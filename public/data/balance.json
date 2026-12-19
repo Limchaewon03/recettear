@@ -48,9 +48,9 @@
   "planning": {
     "rdCost": 400000000,
     "rdSuccessProb": 0.55,
-    "rdQualityGain": 10,
+    "rdQualityGain": 6,
     "brandAdCost": 300000000,
-    "brandAdGain": 8
+    "brandAdGain": 5
   },
   "companyReportIntervalMonths": 15,
   "competitorTotalShares": 100000,

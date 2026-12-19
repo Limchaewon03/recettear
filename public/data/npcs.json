@@ -42,5 +42,60 @@
     "unlockTrigger": { "minMonth": 18, "baseProb": 0.07 },
     "hireCost": 550000000,
     "buffs": { "moraleBonus": 12, "antagonistBonus": 0.12 }
+  },
+  {
+    "id": "npc_material_broker",
+    "name": "김 상무",
+    "title": "글로벌 원자재 브로커",
+    "portrait": "/images/characters/영업팀장_프로필.png",
+    "dialogue": "항구 직거래 라인을 뚫어드리죠. 저를 통해 원자재를 들이면 매입 단가를 확 낮출 수 있습니다!",
+    "contractText": "효과: 항구 수동·자동 원자재 매입 단가 -18% 상시 할인.",
+    "unlockTrigger": { "minMonth": 8, "baseProb": 0.09 },
+    "hireCost": 600000000,
+    "buffs": { "moraleBonus": 0, "antagonistBonus": 0, "materialCostDiscount": 0.18 }
+  },
+  {
+    "id": "npc_production_master",
+    "name": "정 수석",
+    "title": "스마트팩토리 공정 마스터",
+    "portrait": "/images/characters/연구원_프로필.png",
+    "dialogue": "공장 라인 병목을 최적화하면 같은 설비로도 생산량을 20% 이상 끌어올릴 수 있습니다. 맡겨주시겠습니까?",
+    "contractText": "효과: 모든 업종 공장 생산률 +20% 상시 증가.",
+    "unlockTrigger": { "minMonth": 10, "baseProb": 0.09 },
+    "hireCost": 700000000,
+    "buffs": { "moraleBonus": 4, "antagonistBonus": 0, "productionBonus": 0.20 }
+  },
+  {
+    "id": "npc_stock_broker",
+    "name": "최 애널리스트",
+    "title": "여의도 VIP 증권 브로커",
+    "portrait": "/images/characters/은행직원_프로필.png",
+    "dialogue": "큰 금액을 굴릴수록 매매 수수료가 아깝죠. VIP 프라임 계좌로 연결해 수수료를 절반으로 줄여드리겠습니다.",
+    "contractText": "효과: 주식 매수·매도 거래 수수료 -50% 상시 감면.",
+    "unlockTrigger": { "minMonth": 12, "baseProb": 0.09 },
+    "hireCost": 550000000,
+    "buffs": { "moraleBonus": 0, "antagonistBonus": 0, "feeDiscount": 0.50 }
+  },
+  {
+    "id": "npc_lobbyist",
+    "name": "강 변호사",
+    "title": "금융규제 전관 로비스트",
+    "portrait": "/images/characters/직원_프로필.png",
+    "dialogue": "위험한 전략을 쓰실 거라면 당국의 시선부터 분산시켜야 합니다. 제가 감시 게이지 상승폭을 확실히 눌러드리죠.",
+    "contractText": "효과: 전략/허점 실행 시 금융당국 감시 게이지 증가량 -35% 감소.",
+    "unlockTrigger": { "minMonth": 16, "baseProb": 0.08 },
+    "hireCost": 800000000,
+    "buffs": { "moraleBonus": 0, "antagonistBonus": 0.05, "surveillanceGainReduction": 0.35 }
+  },
+  {
+    "id": "npc_fixer",
+    "name": "해결사 X",
+    "title": "회계·보안 어둠의 전문가",
+    "portrait": "/images/characters/핫산_프로필.png",
+    "dialogue": "흔적을 남기지 않는 게 내 전문이지. 나를 고용하면 금융당국에 덜미 잡힐 확률을 크게 낮춰주겠어.",
+    "contractText": "효과: 전략/허점 적발 위험(확률) -15%p 상시 감소.",
+    "unlockTrigger": { "minMonth": 20, "baseProb": 0.08 },
+    "hireCost": 900000000,
+    "buffs": { "moraleBonus": 0, "antagonistBonus": 0.05, "catchProbReduction": 0.15 }
   }
 ]

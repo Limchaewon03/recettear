@@ -1,10 +1,10 @@
 [
-  ["sea", "sea", "port", "land", "land", "land", "land", "land", "land", "sea", "sea", "sea"],
-  ["sea", "land", "land", "land", "land", "land", "forest", "land", "land", "land", "sea", "sea"],
-  ["land", "land", "land", "land", "land", "land", "land", "land", "forest", "land", "land", "land"],
+  ["sea", "sea", "port", "land", "land", "land", "city", "city", "city", "city", "city", "city"],
+  ["sea", "land", "land", "land", "land", "land", "road", "road", "road", "road", "road", "road"],
+  ["land", "land", "land", "land", "land", "land", "city", "road", "road", "city", "city", "city"],
   ["land", "forest", "land", "land", "land", "land", "land", "land", "land", "land", "land", "land"],
-  ["land", "land", "land", "land", "forest", "land", "land", "land", "land", "land", "forest", "land"],
-  ["land", "land", "land", "land", "land", "land", "land", "forest", "land", "land", "land", "sea"],
-  ["sea", "land", "land", "land", "land", "land", "land", "land", "land", "land", "sea", "sea"],
-  ["sea", "sea", "port", "land", "land", "land", "land", "land", "sea", "sea", "sea", "sea"]
+  ["land", "land", "land", "land", "forest", "land", "city", "city", "city", "city", "city", "road"],
+  ["land", "land", "land", "land", "land", "land", "road", "road", "road", "road", "road", "road"],
+  ["sea", "land", "land", "land", "land", "land", "city", "road", "city", "city", "road", "city"],
+  ["sea", "sea", "port", "land", "land", "land", "road", "road", "road", "road", "road", "road"]
 ]

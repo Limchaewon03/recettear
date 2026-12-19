@@ -83,6 +83,8 @@ export interface BusinessUnitState {
   brandStrategy?: 'ad' | 'sponsor' | 'cs';
   priceStrategy?: 'low' | 'mid' | 'premium';
   lastBrandAdMonth?: number; // 마지막 브랜드 광고 캠페인 집행 월
+  vipLockIn?: boolean; // 💎 VIP 충성고객 락인 (브랜드 상한 120, 하락 50% 완화, 최소 점유율 방어)
+  autoThrottleProd?: boolean; // 📦 재고 과잉 시 자동 감산 (물류·보관료 폭발 방지)
 }
 
 export interface StockCandle {
@@ -152,6 +154,9 @@ export interface CompetitorState {
   logo?: string;
   lastAction: string;
   acquiredByPlayer?: boolean;
+  bankrupt?: boolean; // 파산 유도 상태 (시장 점유율 0%, 즉시 흡수합병 가능)
+  mergedByPlayer?: boolean; // 완전 흡수합병 완료 (시장 퇴출 및 상장폐지)
+  lastPressureMonth?: number; // 주요 주주 경영 간섭 마지막 실행 월
 }
 
 export interface CompanyReportRecord {

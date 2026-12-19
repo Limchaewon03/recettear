@@ -184,7 +184,15 @@ export interface NPCData {
   contractText: string;
   unlockTrigger: { minMonth: number; baseProb: number };
   hireCost: number;
-  buffs: { moraleBonus: number; antagonistBonus: number };
+  buffs: {
+    moraleBonus: number;
+    antagonistBonus: number;
+    materialCostDiscount?: number;
+    productionBonus?: number;
+    feeDiscount?: number;
+    surveillanceGainReduction?: number;
+    catchProbReduction?: number;
+  };
 }
 
 export interface MarketEventData {
@@ -315,6 +323,7 @@ export interface CompetitorSeedData {
   cash: number;
   stockId: string;
   logo?: string;
+  bankruptImage?: string;
 }
 
 export interface TextsData {

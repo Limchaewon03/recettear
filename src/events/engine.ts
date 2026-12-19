@@ -3,7 +3,7 @@ import { GameState } from '../types/game';
 import { formatKRW } from '../core/finance';
 
 export function rollMonthlyEvent(state: GameState, data: GameDataBundle, isTutorialActive = false): void {
-  if (isTutorialActive || state.speed === 0) return;
+  if (isTutorialActive) return;
   const b = data.balance;
   if (
     typeof state.tutorialEndedMonth === 'number' &&

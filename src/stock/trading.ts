@@ -29,7 +29,8 @@ export function buyStock(
   }
 
   const gross = stock.price * shares;
-  const fee = Math.round(gross * balance.stockCommissionRate);
+  const commMul = state.hiredNpcs?.includes('npc_stock_broker') ? 0.5 : 1.0;
+  const fee = Math.round(gross * balance.stockCommissionRate * commMul);
   const totalCost = gross + fee;
 
   if (state.corpCash < totalCost) {
@@ -64,7 +65,8 @@ export function sellStock(
   }
 
   const gross = stock.price * shares;
-  const fee = Math.round(gross * (balance.stockCommissionRate + balance.stockTaxRate));
+  const commMul = state.hiredNpcs?.includes('npc_stock_broker') ? 0.5 : 1.0;
+  const fee = Math.round(gross * (balance.stockCommissionRate * commMul + balance.stockTaxRate));
   const netProceeds = gross - fee;
 
   state.corpCash += netProceeds;

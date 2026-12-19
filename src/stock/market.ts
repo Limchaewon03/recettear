@@ -54,36 +54,54 @@ export function simulateStockMarketMonth(state: GameState, volMul = 1.0, balance
       pct = pct * 0.5 + pull + repBonus + hostilePenalty;
     }
 
-    // 경쟁사·자회사 연동 종목: 점유율·이익률(월 순이익) 변화가 주가에 직접 반영
+    // 경쟁사·자회사 연동 종목: 품질·브랜드·점유율·현금 기반 적정 주가 회귀 + 이익률 변화 직접 반영
     const linkedComp = (state.competitors ?? []).find((c) => c.stockId === stock.id);
     if (linkedComp) {
-      const shareDelta = linkedComp.marketShare - (linkedComp.prevMarketShare ?? linkedComp.marketShare);
-      const shareEffect = Math.max(-0.12, Math.min(0.12, shareDelta * 0.025));
+      if (linkedComp.mergedByPlayer || linkedComp.bankrupt) {
+        // 파산/완전 합병 기업은 청산가(1,500~2,500원) 수준으로 수렴
+        const targetLiq = 1500;
+        const liqPull = Math.max(-0.22, Math.min(0.02, ((targetLiq - stock.price) / Math.max(1000, stock.price)) * 0.4));
+        pct = liqPull;
+      } else {
+        const shareDelta = linkedComp.marketShare - (linkedComp.prevMarketShare ?? linkedComp.marketShare);
+        const shareEffect = Math.max(-0.12, Math.min(0.12, shareDelta * 0.025));
 
-      let profitEffect = 0;
-      const hist = linkedComp.profitHistory ?? [];
-      if (hist.length >= 2) {
-        const curP = hist[hist.length - 1];
-        const prevP = hist[hist.length - 2];
-        const ratio = (curP - prevP) / Math.max(1_000_000, Math.abs(prevP));
-        profitEffect = Math.max(-0.12, Math.min(0.12, ratio * 0.25));
-      }
+        let profitEffect = 0;
+        const hist = linkedComp.profitHistory ?? [];
+        if (hist.length >= 2) {
+          const curP = hist[hist.length - 1];
+          const prevP = hist[hist.length - 2];
+          const ratio = (curP - prevP) / Math.max(1_000_000, Math.abs(prevP));
+          profitEffect = Math.max(-0.12, Math.min(0.12, ratio * 0.25));
+        }
 
-      // 이익률 자체가 낮거나 적자면 추가 하방 압력
-      const marginRate =
-        (linkedComp.annualRevenue ?? 0) > 0
-          ? (linkedComp.annualProfit ?? 0) / Math.max(1, linkedComp.annualRevenue ?? 1)
-          : 0.12;
-      const marginBias = marginRate < 0.08 ? -0.02 : marginRate > 0.18 ? 0.01 : 0;
+        // 품질·브랜드·점유율·보유현금에 비례하는 적정 주가로 부드럽게 회귀 (과대/과소평가 자동 보정)
+        const fairPrice = Math.max(
+          8000,
+          Math.round(
+            (linkedComp.quality * 0.55 + linkedComp.brand * 0.45) * 600 +
+              linkedComp.marketShare * 750 +
+              (Math.max(0, linkedComp.cash) / 1_000_000_000) * 1400
+          )
+        );
+        const fairPull = Math.max(-0.10, Math.min(0.10, ((fairPrice - stock.price) / Math.max(1000, stock.price)) * 0.16));
 
-      pct += shareEffect + profitEffect + marginBias;
+        // 이익률 자체가 낮거나 적자면 추가 하방 압력
+        const marginRate =
+          (linkedComp.annualRevenue ?? 0) > 0
+            ? (linkedComp.annualProfit ?? 0) / Math.max(1, linkedComp.annualRevenue ?? 1)
+            : 0.12;
+        const marginBias = marginRate < 0.08 ? -0.02 : marginRate > 0.18 ? 0.01 : 0;
 
-      if (linkedComp.acquiredByPlayer && (shareDelta <= -1.5 || profitEffect <= -0.04)) {
-        state.logs.unshift({
-          month: state.month,
-          text: `📉 [자회사 주가 하락 압력] ${linkedComp.name}의 점유율(${linkedComp.marketShare}%)·이익 감소로 주가가 약세를 보입니다.`,
-          type: 'warn',
-        });
+        pct = pct * 0.65 + shareEffect + profitEffect + fairPull + marginBias;
+
+        if (linkedComp.acquiredByPlayer && (shareDelta <= -1.5 || profitEffect <= -0.04)) {
+          state.logs.unshift({
+            month: state.month,
+            text: `📉 [자회사 주가 하락 압력] ${linkedComp.name}의 점유율(${linkedComp.marketShare}%)·이익 감소로 주가가 약세를 보입니다.`,
+            type: 'warn',
+          });
+        }
       }
     }
 

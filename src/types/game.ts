@@ -176,7 +176,7 @@ export interface CompanyReportRecord {
 }
 
 export interface GameState {
-  phase: 'opening' | 'playing' | 'bankrupt' | 'penalty' | 'labor_ship' | 'ended';
+  phase: 'opening' | 'playing' | 'bankrupt' | 'penalty' | 'labor_ship' | 'prison' | 'ended';
   openingStep: number;
   month: number; // 0..600 (0 = 계약 직후, 600 = 50년 만기)
   maxMonths: number; // 600

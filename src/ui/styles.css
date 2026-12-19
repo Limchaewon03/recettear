@@ -686,3 +686,291 @@ img {
 .no-anim .comic-anim-stamp {
   animation: none !important;
 }
+
+/* ===== 비주얼 폴리싱: 초상화 강조, 탭 페이드, 버튼 클릭감, 위기 펄스 ===== */
+.vn-portrait:not(.dimmed) {
+  transform: translateY(-6px) scale(1.03);
+  filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.52));
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.92);
+  transition: transform 0.06s ease;
+}
+
+@keyframes tabFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.tab-content-fade {
+  animation: tabFadeIn 0.18s ease-out both;
+}
+
+@keyframes dangerPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.35); }
+  50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
+}
+.danger-pulse {
+  animation: dangerPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes cashPop {
+  0% { opacity: 0; transform: translateY(4px) scale(0.92); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.cash-pop-badge {
+  display: inline-block;
+  animation: cashPop 0.25s ease-out both;
+}
+
+.no-anim .tab-content-fade,
+.no-anim .danger-pulse,
+.no-anim .cash-pop-badge {
+  animation: none !important;
+}
+
+/* ===== 술 마시기 2컷 컷신 애니메이션 ===== */
+@keyframes drinkPopIn {
+  0% { opacity: 0; transform: scale(0.75) translateY(20px); }
+  70% { opacity: 1; transform: scale(1.04) translateY(-4px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes drinkGulp {
+  0% { opacity: 0; transform: scale(0.92) rotate(-4deg); }
+  30% { opacity: 1; transform: scale(1.05) rotate(3deg); }
+  55% { transform: scale(1.0) rotate(-2deg); }
+  80% { transform: scale(1.03) rotate(2deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+.drink-anim-1 { animation: drinkPopIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.drink-anim-2 { animation: drinkGulp 0.85s ease-in-out both; }
+.no-anim .drink-anim-1,
+.no-anim .drink-anim-2 { animation: none !important; }
+
+/* ===== 루세티아 / 캐피탈리즘 호! 클래식 브론즈-골드 명판 타이틀 버튼 ===== */
+.title-plaque-btn {
+  position: relative;
+  width: 100%;
+  padding: 11px 24px;
+  border-radius: 999px;
+  border: 2.5px solid #2b1604;
+  background: linear-gradient(180deg, #c28734 0%, #8b5a19 38%, #6d430d 72%, #553207 100%);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 232, 163, 0.72),
+    inset 0 -3px 6px rgba(28, 12, 2, 0.75),
+    0 0 0 1.5px rgba(245, 198, 96, 0.45) inset,
+    0 8px 18px rgba(15, 23, 42, 0.35);
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+  text-align: center;
+}
+.title-plaque-btn::before {
+  content: '';
+  position: absolute;
+  inset: 3px 8px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(254, 215, 118, 0.55);
+  pointer-events: none;
+}
+.title-plaque-btn:hover {
+  transform: translateY(-2px) scale(1.025);
+  filter: brightness(1.08);
+  box-shadow:
+    inset 0 2px 2px rgba(255, 238, 180, 0.85),
+    inset 0 -3px 6px rgba(28, 12, 2, 0.75),
+    0 10px 24px rgba(180, 110, 20, 0.42);
+}
+.title-plaque-btn:active {
+  transform: translateY(1px) scale(0.98);
+}
+.title-plaque-text {
+  display: inline-block;
+  font-family: 'Georgia', 'Batang', 'Gungsuh', 'Malgun Gothic', serif;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.6px;
+  background: linear-gradient(180deg, #fff9c4 0%, #ffe066 42%, #f59e0b 85%, #d97706 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter:
+    drop-shadow(1px 0 0 #2b1604)
+    drop-shadow(-1px 0 0 #2b1604)
+    drop-shadow(0 1px 0 #2b1604)
+    drop-shadow(0 -1px 0 #2b1604)
+    drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+}
+
+/* ===== 눈 편한 버튼 클릭 확인 피드백 (화면 전체 깜빡임 없음) ===== */
+@keyframes btnSoftTap {
+  0% { transform: scale(0.92); box-shadow: 0 0 0 0 rgba(49, 130, 246, 0.48); }
+  55% { transform: scale(1.05); box-shadow: 0 0 0 6px rgba(49, 130, 246, 0.22); }
+  100% { transform: scale(1); box-shadow: 0 0 0 9px rgba(49, 130, 246, 0); }
+}
+button.btn-tap-feedback {
+  animation: btnSoftTap 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.no-anim button.btn-tap-feedback {
+  animation: none !important;
+}
+
+/* ===== 감시 100% 범죄자(무기징역) 만화 엔딩 ===== */
+.prison-theater {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  background: radial-gradient(circle at center, #111827 0%, #05070d 82%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px 84px;
+  user-select: none;
+  overflow: hidden;
+}
+
+.prison-stage {
+  position: relative;
+  width: min(820px, 92vw);
+  height: min(68vh, 540px);
+  background: #ffffff;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.78), 0 0 0 2px rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+}
+
+.prison-panel-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  animation: prisonPanelFadeIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes prisonPanelFadeIn {
+  0% { opacity: 0; transform: scale(1.03); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.prison-panel-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.prison-mini-tier {
+  position: absolute;
+  right: 9%;
+  top: 30%;
+  height: 32%;
+  width: auto;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 12px rgba(15, 23, 42, 0.18));
+  animation: prisonTierFade 1.1s ease-out 0.25s both;
+}
+
+@keyframes prisonTierFade {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 0.94; transform: translateY(0); }
+}
+
+.prison-hall-echo {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 11%;
+  text-align: center;
+  font-family: 'Batang', 'Gungsuh', 'Georgia', serif;
+  font-size: clamp(20px, 3vw, 31px);
+  font-weight: 900;
+  letter-spacing: 0.24em;
+  color: #111827;
+  text-shadow:
+    0 0 18px rgba(255, 255, 255, 0.95),
+    0 0 32px rgba(15, 23, 42, 0.28),
+    0 2px 10px rgba(15, 23, 42, 0.22);
+  padding: 10px 20px;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.88) 22%, rgba(255, 255, 255, 0.88) 78%, transparent 100%);
+  pointer-events: none;
+  animation: prisonCourtEcho 1.4s cubic-bezier(0.16, 1, 0.3, 1) 0.35s both;
+}
+
+@keyframes prisonCourtEcho {
+  0% { opacity: 0; letter-spacing: 0.42em; transform: scale(1.06); }
+  100% { opacity: 1; letter-spacing: 0.24em; transform: scale(1); }
+}
+
+.prison-final-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 28px 24px 22px;
+  text-align: center;
+  background: linear-gradient(180deg, transparent 0%, rgba(5, 7, 13, 0.78) 45%, rgba(5, 7, 13, 0.96) 100%);
+  color: #f8fafc;
+  font-family: 'Batang', 'Gungsuh', 'Georgia', serif;
+  font-size: clamp(24px, 3.4vw, 36px);
+  font-weight: 900;
+  letter-spacing: 0.28em;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.9);
+  animation: prisonFinalTitleIn 1.3s ease-out 0.4s both;
+}
+
+@keyframes prisonFinalTitleIn {
+  0% { opacity: 0; transform: translateY(14px); letter-spacing: 0.38em; }
+  100% { opacity: 1; transform: translateY(0); letter-spacing: 0.28em; }
+}
+
+.prison-narration-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 58px;
+  background: linear-gradient(180deg, rgba(5, 7, 13, 0.82) 0%, rgba(5, 7, 13, 0.98) 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  z-index: 2510;
+  pointer-events: none;
+}
+
+.prison-narration-crawl {
+  display: inline-block;
+  white-space: nowrap;
+  padding-left: 100vw;
+  font-size: clamp(14px, 1.55vw, 18px);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: rgba(241, 245, 249, 0.92);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+  animation: prisonNarrationCrawl 26s linear infinite;
+}
+
+@keyframes prisonNarrationCrawl {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-100%); }
+}
+
+.no-anim .prison-panel-layer,
+.no-anim .prison-mini-tier,
+.no-anim .prison-hall-echo,
+.no-anim .prison-final-caption {
+  animation: none !important;
+}
+.no-anim .prison-narration-crawl {
+  animation: none !important;
+  padding-left: 0;
+  width: 100%;
+  text-align: center;
+  white-space: normal;
+  font-size: 13px;
+  padding: 0 16px;
+}

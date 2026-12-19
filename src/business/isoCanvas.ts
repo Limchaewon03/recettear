@@ -92,7 +92,7 @@ function drawFittedSprite(
   level = 1,
   offsetX = 0,
   offsetY = 0
-): void {
+): { drawX: number; drawY: number; targetW: number; targetH: number } {
   const { img, bbox } = sprite;
   const targetW = TILE_W * (0.9 + (level - 1) * 0.03);
   const ratio = targetW / bbox.w;
@@ -100,6 +100,29 @@ function drawFittedSprite(
   const drawX = tileCenterX - targetW / 2 + offsetX;
   const drawY = tileBottomY - targetH + offsetY;
   ctx.drawImage(img, bbox.x, bbox.y, bbox.w, bbox.h, drawX, drawY, targetW, targetH);
+  return { drawX, drawY, targetW, targetH };
+}
+
+function drawRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
 }
 
 export function renderIsoGridCanvas(
@@ -203,7 +226,7 @@ export function renderIsoGridCanvas(
         ctx.font = '20px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('🌲', sx, sy + TILE_H / 2 + 6);
-      } else if (!placed && !isRoad && (x + y) % 5 === 0) {
+      } else if (!placed && !isOwned && (x + y) % 5 === 0) {
         ctx.font = '16px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('🌳', sx, sy + TILE_H / 2 + 5);
@@ -238,19 +261,59 @@ export function renderIsoGridCanvas(
   drawFlowLink('warehouse', 'store', '#00B493');
 
   // 2. 건물 깊이 정렬: (x+y) 오름차순, 같으면 y 오름차순
+  const nowSec = performance.now() / 1000;
+  const noAnim = typeof document !== 'undefined' && document.body.classList.contains('no-anim');
   const sorted = [...grid].sort((a, b) => a.x + a.y - (b.x + b.y) || a.y - b.y);
+  const drawnBuildings: Array<{
+    b: GridBuilding;
+    sx: number;
+    sy: number;
+    drawX: number;
+    drawY: number;
+    targetW: number;
+    targetH: number;
+    isSel: boolean;
+  }> = [];
+
   for (const b of sorted) {
     const def = defs.find((d) => d.type === b.type);
     if (!def) continue;
     const { sx, sy } = tileToScreen(b.x, b.y, originX, originY);
     const tileBottomY = sy + TILE_H * 0.85;
     const sprite = getSprite(def.asset, onAsyncImageLoad);
+    const isSel = b.id === selectedBuildingId;
+
+    let drawX = sx - 24;
+    let drawY = tileBottomY - 36;
+    let targetW = 48;
+    let targetH = 36;
 
     if (sprite) {
-      drawFittedSprite(ctx, sprite, sx, tileBottomY, b.level, def.offsetX ?? 0, def.offsetY ?? 0);
+      if (isSel) {
+        // 선택된 건물 외곽에 선명한 황금빛 글로우 테두리 적용
+        ctx.save();
+        ctx.shadowColor = 'rgba(245, 158, 11, 0.95)';
+        ctx.shadowBlur = 14;
+        const rect = drawFittedSprite(ctx, sprite, sx, tileBottomY, b.level, def.offsetX ?? 0, def.offsetY ?? 0);
+        drawX = rect.drawX;
+        drawY = rect.drawY;
+        targetW = rect.targetW;
+        targetH = rect.targetH;
+        // 한 번 더 선명하게 겹쳐 그려 본체 디테일 유지
+        ctx.shadowColor = 'rgba(254, 240, 138, 0.85)';
+        ctx.shadowBlur = 5;
+        drawFittedSprite(ctx, sprite, sx, tileBottomY, b.level, def.offsetX ?? 0, def.offsetY ?? 0);
+        ctx.restore();
+      } else {
+        const rect = drawFittedSprite(ctx, sprite, sx, tileBottomY, b.level, def.offsetX ?? 0, def.offsetY ?? 0);
+        drawX = rect.drawX;
+        drawY = rect.drawY;
+        targetW = rect.targetW;
+        targetH = rect.targetH;
+      }
     } else {
-      ctx.fillStyle = '#3182F6';
-      ctx.fillRect(sx - 24, tileBottomY - 36, 48, 36);
+      ctx.fillStyle = isSel ? '#F59E0B' : '#3182F6';
+      ctx.fillRect(drawX, drawY, targetW, targetH);
       ctx.font = '20px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(def.icon, sx, tileBottomY - 10);
@@ -273,17 +336,88 @@ export function renderIsoGridCanvas(
       ctx.fillText(`dy: ${def.offsetY ?? 0}px`, sx, sy - boxH - 4);
     }
 
-    ctx.fillStyle = b.connected ? '#3182F6' : '#F04452';
-    ctx.fillRect(sx - 18, tileBottomY, 36, 15);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 10px sans-serif';
+    drawnBuildings.push({ b, sx, sy, drawX, drawY, targetW, targetH, isSel });
+  }
+
+  // 2.2 선택된 건물 강조 테두리 & 상단 선택 마커 (뒷줄 건물도 확실히 구분되도록 최상단 레이어에 표시)
+  const selectedItem = drawnBuildings.find((item) => item.isSel);
+  if (selectedItem) {
+    const { sx, sy, drawY } = selectedItem;
+    const pulse = noAnim ? 0 : Math.sin(nowSec * 5) * 0.5 + 0.5;
+    ctx.save();
+
+    // 선택된 건물의 타일 마름모 테두리 강조 (앞 건물에 가려져도 위치가 한눈에 보이도록)
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + TILE_W / 2, sy + TILE_H / 2);
+    ctx.lineTo(sx, sy + TILE_H);
+    ctx.lineTo(sx - TILE_W / 2, sy + TILE_H / 2);
+    ctx.closePath();
+    ctx.fillStyle = `rgba(250, 204, 21, ${(0.16 + pulse * 0.1).toFixed(3)})`;
+    ctx.fill();
+    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = '#F59E0B';
+    ctx.shadowColor = 'rgba(245, 158, 11, 0.85)';
+    ctx.shadowBlur = 8;
+    ctx.stroke();
+
+    // 안쪽 밝은 흰/노랑 하이라이트 선
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = '#FEF08A';
+    ctx.stroke();
+
+    // 지붕 위 떠다니는 선택 화살표(▼) 마커
+    const bobY = noAnim ? 0 : Math.sin(nowSec * 5.2) * 3;
+    const markerY = drawY - 8 + bobY;
+    ctx.beginPath();
+    ctx.moveTo(sx, markerY + 7);
+    ctx.lineTo(sx - 6, markerY - 2);
+    ctx.lineTo(sx + 6, markerY - 2);
+    ctx.closePath();
+    ctx.fillStyle = '#F59E0B';
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // 2.3 모든 건물 Lv.N 배지를 최상단 별도 패스로 렌더링 (앞줄 건물에 뒷줄 레벨이 가려지지 않음)
+  for (const item of drawnBuildings) {
+    const { b, sx, sy, isSel } = item;
+    const label = `Lv.${b.level}${b.connected ? '' : '⚠'}`;
+    const pillW = b.connected ? (isSel ? 38 : 34) : 44;
+    const pillH = isSel ? 17 : 15;
+    // 각 타일 고유 중심점(Δx=43px, Δy=21.5px)에 배치해 인접 배지끼리도 겹치지 않음
+    const px = sx - pillW / 2;
+    const py = sy + TILE_H * 0.44 - pillH / 2;
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.35)';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 1;
+
+    drawRoundedRectPath(ctx, px, py, pillW, pillH, 5);
+    ctx.fillStyle = isSel ? '#F59E0B' : b.connected ? 'rgba(37, 99, 235, 0.92)' : 'rgba(240, 68, 82, 0.94)';
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.lineWidth = isSel ? 1.8 : 1.2;
+    ctx.strokeStyle = isSel ? '#FEF08A' : 'rgba(255, 255, 255, 0.9)';
+    ctx.stroke();
+
+    ctx.fillStyle = isSel ? '#1E293B' : '#FFFFFF';
+    ctx.font = isSel ? '800 10.5px sans-serif' : '700 10px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`Lv.${b.level}${b.connected ? '' : '⚠'}`, sx, tileBottomY + 11);
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, sx, py + pillH / 2 + 0.5);
+    ctx.restore();
   }
 
   // 2.5 항구(⚓) 왕복 화물선 애니메이션 (10초 정박 → 4초 출항하며 사라짐 → 15초 부재 → 4초 입항)
-  const nowSec = performance.now() / 1000;
-  const noAnim = typeof document !== 'undefined' && document.body.classList.contains('no-anim');
   const drawCargoShip = (x: number, y: number, facingRight: boolean, bob: number, alpha: number, moving: boolean) => {
     if (alpha <= 0.01) return;
     ctx.save();

@@ -284,13 +284,24 @@ export interface BuildingDefData {
   desc: string;
 }
 
+export interface EndingMangaPanelData {
+  image: string;
+  rightMiniCharacter?: string;
+  hallAnnouncement?: string;
+  finalCaption?: string;
+  durationMs?: number;
+}
+
 export interface EndingDefData {
   id: string;
   title: string;
   subtitle: string;
   tierDialogue: string;
   bonusText: string;
+  scrollingNarration?: string;
+  finalCaption?: string;
   cuts?: { speaker: string; portrait?: string; background?: string; effect?: string; text: string }[];
+  mangaPanels?: EndingMangaPanelData[];
 }
 
 export interface CompetitorSeedData {

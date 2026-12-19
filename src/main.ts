@@ -107,9 +107,35 @@ let stockSortDir: 'desc' | 'asc' = 'desc';
 let planningAnimState: 'none' | 'rd' | 'brand' = 'none';
 let activeCompanyReport: import('./types/game').CompanyReportRecord | null = null;
 let pendingCompanyReport: import('./types/game').CompanyReportRecord | null = null;
+let reportReactionSeed = 0;
 let activeEconomyNews: { prevPhase: import('./types/game').EconomyPhase; nextPhase: import('./types/game').EconomyPhase; month: number } | null = null;
 let pendingEconomyNews: { prevPhase: import('./types/game').EconomyPhase; nextPhase: import('./types/game').EconomyPhase; month: number } | null = null;
 let economyCycleModalOpen = false;
+let drinkCutscene: { stage: 1 | 2; text: string; overdrank: boolean } | null = null;
+let drinkCutsceneTimers: number[] = [];
+
+function triggerDrinkCutscene(overdrank: boolean, stressRed: number): void {
+  drinkCutsceneTimers.forEach((id) => window.clearTimeout(id));
+  drinkCutsceneTimers = [];
+  if (disableAnimations) return;
+  drinkCutscene = { stage: 1, text: '🍺 루세트: "크으… 오늘 하루도 고생했다, 딱 한 잔만!"', overdrank };
+  const t1 = window.setTimeout(() => {
+    if (!drinkCutscene) return;
+    drinkCutscene = {
+      stage: 2,
+      text: overdrank
+        ? `🍻 꿀꺽꿀꺽!! "어우 취한다~!" (스트레스 -${stressRed} · 다음 달 숙취 -10%)`
+        : `🍻 꿀꺽꿀꺽!! "크으~~ 살아난다!!" (스트레스 -${stressRed})`,
+      overdrank,
+    };
+    render();
+  }, 950);
+  const t2 = window.setTimeout(() => {
+    drinkCutscene = null;
+    render();
+  }, 2500);
+  drinkCutsceneTimers.push(t1, t2);
+}
 let authUser: AuthUserInfo | null = null;
 let authModalOpen = false;
 let authBusy = false;
@@ -171,11 +197,18 @@ let bgmVolume = (() => {
   return Number.isFinite(raw) && raw >= 0 && raw <= 1 ? raw : 0.5;
 })();
 
+function getEffectiveBgmVolume(src = bgmCurrentSrc): number {
+  if (src === '/audio/happy_ending_bgm.mp3' && bgmVolume > 0) {
+    return Math.max(0.02, Math.min(bgmVolume * 0.8, Number((bgmVolume - 0.1).toFixed(2))));
+  }
+  return bgmVolume;
+}
+
 function setBgmVolume(vol: number): void {
   bgmVolume = Math.max(0, Math.min(1, Number(vol.toFixed(2))));
   localStorage.setItem('capitalism_ho_bgm_volume_v1', String(bgmVolume));
   if (bgmAudio) {
-    bgmAudio.volume = bgmVolume;
+    bgmAudio.volume = getEffectiveBgmVolume(bgmCurrentSrc);
   }
   const pctEl = document.getElementById('bgm-vol-pct');
   if (pctEl) pctEl.textContent = `${Math.round(bgmVolume * 100)}%`;
@@ -198,7 +231,7 @@ function ensureBgmAudio(src = bgmCurrentSrc): HTMLAudioElement {
     bgmAudio = new Audio(src);
     bgmCurrentSrc = src;
     bgmAudio.loop = true;
-    bgmAudio.volume = bgmVolume;
+    bgmAudio.volume = getEffectiveBgmVolume(src);
     bgmAudio.preload = 'auto';
     bgmAudio.addEventListener('play', updateBgmButtonLabel);
     bgmAudio.addEventListener('pause', updateBgmButtonLabel);
@@ -208,12 +241,25 @@ function ensureBgmAudio(src = bgmCurrentSrc): HTMLAudioElement {
   } else if (bgmCurrentSrc !== src) {
     bgmCurrentSrc = src;
     bgmAudio.src = src;
+    bgmAudio.volume = getEffectiveBgmVolume(src);
     bgmAudio.load();
+  } else {
+    bgmAudio.volume = getEffectiveBgmVolume(src);
   }
   return bgmAudio;
 }
 
 function getExpectedBgmSrc(): string {
+  if (state.phase === 'prison' || previewEndingMode === 'prison') return '/audio/prison_bgm.mp3';
+  if (state.phase === 'labor_ship' || previewEndingMode === 'bad') return '/audio/bad_ending_bgm.mp3';
+  if (previewEndingMode === 'happy') return '/audio/happy_ending_bgm.mp3';
+  if (state.phase === 'ended') {
+    const key = determineEndingKey(state, data?.balance);
+    return key === 'happy' ? '/audio/happy_ending_bgm.mp3' : '/audio/bad_ending_bgm.mp3';
+  }
+  if (state.phase === 'bankrupt' || state.phase === 'penalty' || (state.phase === 'opening' && state.cycle > 1)) {
+    return '/audio/reincarnation_bgm.mp3';
+  }
   if (state.phase === 'opening' || tutorialStepIdx !== null || startComicIdx !== null) return '/audio/space_bgm.mp3';
   if (state.month >= 180) return '/audio/art_bgm.mp3'; // 중반(15년차, 180개월) 이후
   return '/audio/cave_bgm.mp3';
@@ -362,6 +408,7 @@ function setSpeed(speed: GameSpeed): void {
       const repInterval = data.balance.companyReportIntervalMonths ?? 15;
       if (state.month > 0 && state.month % repInterval === 0 && tutorialStepIdx === null && state.phase === 'playing') {
         const rep = generateCompanyReport();
+        reportReactionSeed = Math.random();
         prevSpeedBeforeReport = runningSpeed > 0 ? runningSpeed : 1;
         if (newsDigestOpen) {
           pendingCompanyReport = rep;
@@ -378,7 +425,7 @@ function setSpeed(speed: GameSpeed): void {
           activeEconomyNews = econAlert;
         }
       }
-      if (state.activeEvent || newsDigestOpen || activeCompanyReport || activeEconomyNews || state.phase !== 'playing') {
+      if (state.activeEvent || antagonistResultPopup || newsDigestOpen || activeCompanyReport || activeEconomyNews || state.phase !== 'playing') {
         setSpeed(0);
       }
       saveGame(state);
@@ -429,7 +476,7 @@ let openingTypeTimer: number | null = null;
 let openingKeyHandler: ((e: KeyboardEvent) => void) | null = null;
 
 function renderOpening(): void {
-  playGameBgm('/audio/space_bgm.mp3');
+  playGameBgm(state.cycle > 1 ? '/audio/reincarnation_bgm.mp3' : '/audio/space_bgm.mp3');
   if (openingTypeTimer !== null) {
     window.clearInterval(openingTypeTimer);
     openingTypeTimer = null;
@@ -558,7 +605,7 @@ function renderOpening(): void {
   }
 
   const advanceOpening = () => {
-    playGameBgm('/audio/space_bgm.mp3');
+    playGameBgm(state.cycle > 1 ? '/audio/reincarnation_bgm.mp3' : '/audio/space_bgm.mp3');
     if (!typingDone) {
       finishTyping();
       return;
@@ -793,49 +840,52 @@ function renderDashboard(): string {
   const selfDiscVal = Math.round(selfRawVal * (1 - (data.balance.ipoLiquidityDiscount ?? 0.3)));
 
   return `
-    ${renderMonthAtAGlance()}
-    <div class="card" style="padding:12px 16px;">
-      <div style="font-size:13px;font-weight:700;margin-bottom:6px;">✅ 현재 목표 3개</div>
-      <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;">
-        ${goals.map((g) => `<span style="color:${g.done ? 'var(--success)' : 'var(--muted)'};">${g.done ? '☑' : '☐'} ${g.text}</span>`).join('')}
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:14px;">
+      <div id="card-corp-cash" class="card ${state.corpCash < 0 ? 'danger-pulse' : ''}" style="margin:0;border-left:4px solid ${state.corpCash < 0 ? 'var(--danger)' : 'var(--success)'};">
+        <div class="stat-label">💰 법인 자금 <button class="tip-btn" data-tip="corp_vs_personal" style="padding:1px 6px;font-size:11px;">ⓘ</button></div>
+        <div class="stat-value cash" style="font-size:24px;">${formatKRW(state.corpCash)}${deltaHtml}</div>
+      </div>
+      <div class="card" style="margin:0;border-left:4px solid var(--danger);">
+        <div class="stat-label">⚠️ 현재 누적 부채 (만기 목표 ${formatKRW(state.maturityTargetDebt)}) <button class="tip-btn" data-tip="compound_debt" style="padding:1px 6px;font-size:11px;">ⓘ</button></div>
+        <div class="stat-value debt" style="font-size:24px;">${formatKRW(state.currentDebt)}</div>
+      </div>
+      <div class="card" style="margin:0;border-left:4px solid var(--accent);">
+        <div class="stat-label">📈 보유 주식 평가액 <button class="tip-btn" data-tip="stock_pnl" style="padding:1px 6px;font-size:11px;">ⓘ</button></div>
+        <div class="stat-value" style="font-size:18px;">① 타사: ${formatKRW(extStockVal)}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;">② 자사주: ${state.ipo.isListed ? `${formatKRW(selfDiscVal)} (원값 ${formatKRW(selfRawVal)})` : '미상장'}</div>
+      </div>
+      <div class="card" style="margin:0;border-left:4px solid ${(last?.operatingProfit ?? 0) >= 0 ? 'var(--success)' : 'var(--warn)'};">
+        <div class="stat-label">📊 이번 달 영업이익 (개인 자금 ${formatKRW(state.personalCash)}) <button class="tip-btn" data-tip="operating_profit" style="padding:1px 6px;font-size:11px;">ⓘ</button></div>
+        <div class="stat-value" style="font-size:22px;color:${(last?.operatingProfit ?? 0) >= 0 ? 'var(--danger)' : 'var(--accent)'};">${formatKRW(last?.operatingProfit ?? 0)}</div>
       </div>
     </div>
-    <div class="card" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-      <div style="font-size:13px;">
-        ⚡ <b>복리 페이스:</b> 자산 성장률 <b style="color:${beatingDebt ? 'var(--success)' : 'var(--danger)'}">${cagr.toFixed(1)}%/년</b> vs 부채 <b>10.0%/년</b>
-        (${beatingDebt ? '🔥 부채 추월 중!' : '⚠️ 부채에 밀리는 중'})
-      </div>
-      <div style="font-size:12px;min-width:220px;">
-        🎯 ${nextMs.label} (${formatKRW(nextMs.target)}): <b>${msPct}%</b>
-        <div class="bar-track" style="height:6px;margin-top:4px;"><div class="bar-fill" style="width:${msPct}%;background:var(--accent);"></div></div>
-      </div>
-    </div>
-    <div class="card" style="border:1px solid var(--accent);background:var(--soft-blue);padding:12px 16px;">
-      <div style="display:flex;align-items:center;gap:12px;">
-        <img src="/images/characters/티어.png" style="width:40px;height:40px;border-radius:50%;object-fit:cover;" />
+
+    <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:12px;margin-bottom:14px;">
+      <div class="card" style="margin:0;padding:12px 16px;display:flex;flex-direction:column;justify-content:center;gap:6px;">
         <div style="font-size:13px;">
-          <b style="color:var(--accent);">티어의 추천:</b> ${getNextRecommendation()}
+          ⚡ <b>복리 페이스:</b> 자산 <b style="color:${beatingDebt ? 'var(--success)' : 'var(--danger)'}">${cagr.toFixed(1)}%/년</b> vs 부채 <b>10.0%/년</b>
+          <span style="font-size:11px;font-weight:700;margin-left:4px;color:${beatingDebt ? 'var(--success)' : 'var(--warn)'};">${beatingDebt ? '🔥 추월 중!' : '⚠️ 추격 필요'}</span>
+        </div>
+        <div style="font-size:12px;">
+          🎯 ${nextMs.label} (${formatKRW(nextMs.target)}): <b>${msPct}%</b>
+          <div class="bar-track" style="height:6px;margin-top:4px;"><div class="bar-fill" style="width:${msPct}%;background:var(--accent);"></div></div>
+        </div>
+      </div>
+      <div class="card" style="margin:0;padding:12px 16px;">
+        <div style="font-size:12px;font-weight:800;margin-bottom:6px;">✅ 현재 목표 3개</div>
+        <div style="display:flex;flex-direction:column;gap:3px;font-size:11px;">
+          ${goals.map((g) => `<span style="color:${g.done ? 'var(--success)' : 'var(--muted)'};">${g.done ? '☑' : '☐'} ${g.text}</span>`).join('')}
         </div>
       </div>
     </div>
 
-    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:16px;">
-      <div class="card" style="margin:0;">
-        <div class="stat-label">법인 자금 <button class="tip-btn" data-tip="corp_vs_personal" style="padding:1px 6px;font-size:11px;">ⓘ</button></div>
-        <div class="stat-value cash" style="font-size:24px;">${formatKRW(state.corpCash)}${deltaHtml}</div>
-      </div>
-      <div class="card" style="margin:0;">
-        <div class="stat-label">현재 누적 부채 (만기 목표 ${formatKRW(state.maturityTargetDebt)}) <button class="tip-btn" data-tip="compound_debt" style="padding:1px 6px;font-size:11px;">ⓘ</button></div>
-        <div class="stat-value debt" style="font-size:24px;">${formatKRW(state.currentDebt)}</div>
-      </div>
-      <div class="card" style="margin:0;">
-        <div class="stat-label">보유 주식 평가액 <button class="tip-btn" data-tip="stock_pnl" style="padding:1px 6px;font-size:11px;">ⓘ</button></div>
-        <div class="stat-value" style="font-size:18px;">① 타사: ${formatKRW(extStockVal)}</div>
-        <div style="font-size:12px;color:var(--muted);margin-top:2px;">② 자사주: ${state.ipo.isListed ? `${formatKRW(selfDiscVal)} (원값 ${formatKRW(selfRawVal)})` : '미상장'}</div>
-      </div>
-      <div class="card" style="margin:0;">
-        <div class="stat-label">이번 달 영업이익 (개인 자금 ${formatKRW(state.personalCash)}) <button class="tip-btn" data-tip="operating_profit" style="padding:1px 6px;font-size:11px;">ⓘ</button></div>
-        <div class="stat-value" style="font-size:22px;color:${(last?.operatingProfit ?? 0) >= 0 ? 'var(--danger)' : 'var(--accent)'};">${formatKRW(last?.operatingProfit ?? 0)}</div>
+    ${renderMonthAtAGlance()}
+    <div class="card" style="border:1px solid var(--accent);background:var(--soft-blue);padding:11px 16px;">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <img src="/images/characters/티어.png" style="width:38px;height:38px;object-fit:contain;" />
+        <div style="font-size:13px;">
+          <b style="color:var(--accent);">티어의 추천:</b> ${getNextRecommendation()}
+        </div>
       </div>
     </div>
 
@@ -1098,6 +1148,30 @@ function renderTabContent(): string {
         </div>
         <div class="bar-track" style="height:14px;margin-bottom:12px;">
           <div class="bar-fill" style="width:${surv}%;background:${survColor};transition:width 0.35s ease;"></div>
+        </div>
+
+        <div class="stat-pill" style="margin-bottom:12px;padding:12px 16px;display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;background:${
+          surv >= 70
+            ? 'linear-gradient(135deg, rgba(254,242,242,0.94) 0%, rgba(254,226,226,0.85) 100%)'
+            : 'linear-gradient(135deg, rgba(248,250,252,0.92) 0%, rgba(239,246,255,0.85) 100%)'
+        };border:1px solid ${surv >= 70 ? 'rgba(240,68,82,0.45)' : 'var(--panel-border)'};">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px;max-width:380px;width:100%;">
+            <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;width:100%;">
+              <div style="position:relative;flex:${surv >= 70 ? '1' : '1.5'};background:#ffffff;color:#0f172a;border:1.5px solid #94a3b8;border-radius:14px;padding:7px 11px;font-size:11.5px;font-weight:700;line-height:1.4;box-shadow:0 3px 8px rgba(15,23,42,0.08);">
+                <span style="color:#6366f1;font-weight:800;">티어</span>: ${
+                  surv >= 70 ? '음....전 모르죠??' : '여기서는 클릭 한번에 큰 돈을 벌 수 있어요 대박이죠?'
+                }
+                <span style="position:absolute;left:28%;bottom:-6px;width:10px;height:10px;background:#ffffff;border-right:1.5px solid #94a3b8;border-bottom:1.5px solid #94a3b8;transform:rotate(45deg);"></span>
+              </div>
+              <div style="position:relative;flex:${surv >= 70 ? '1.35' : '0.85'};background:#ffffff;color:#0f172a;border:1.5px solid ${surv >= 70 ? '#ef4444' : '#f59e0b'};border-radius:14px;padding:7px 11px;font-size:12px;font-weight:900;text-align:center;line-height:1.35;box-shadow:0 3px 8px rgba(15,23,42,0.08);">
+                <span style="color:${surv >= 70 ? '#dc2626' : '#d97706'};">루세트</span>: ${
+                  surv >= 70 ? '티어 진짜 괜찮은거 맞아....?' : '진짜?????'
+                }
+                <span style="position:absolute;left:55%;bottom:-6px;width:10px;height:10px;background:#ffffff;border-right:1.5px solid ${surv >= 70 ? '#ef4444' : '#f59e0b'};border-bottom:1.5px solid ${surv >= 70 ? '#ef4444' : '#f59e0b'};transform:rotate(45deg);"></span>
+              </div>
+            </div>
+            <img src="${encodeURI(surv >= 70 ? '/images/characters/전략_루세트티어_위험.png' : '/images/characters/전략_루세트티어.png')}" alt="티어와 루세트" style="height:${surv >= 70 ? '142px' : '126px'};width:auto;max-width:100%;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(15,23,42,0.12));" />
+          </div>
         </div>
 
         ${
@@ -1452,6 +1526,17 @@ function renderTabContent(): string {
       `;
     }
 
+    // 활성 업종이 있으면 해당 업종을 기본으로 선택 (빈 패션·의류 고정 방지)
+    const activeBizList = state.businesses.filter(
+      (x) => x.factories > 0 || x.materialStock > 0 || x.productStock > 0 || x.lastMonthRevenue > 0
+    );
+    if (
+      activeBizList.length > 0 &&
+      !activeBizList.some((x) => x.industryId === selectedIndustryId)
+    ) {
+      selectedIndustryId = activeBizList[0].industryId;
+    }
+
     const ind = data.industries.find((i) => i.id === selectedIndustryId) ?? data.industries[0];
     let biz = state.businesses.find((b) => b.industryId === ind.id);
     if (!biz) {
@@ -1474,11 +1559,11 @@ function renderTabContent(): string {
       </div>
     `;
 
-    const activeIndustries = data.industries.filter((i) => {
-      if (i.id === ind.id) return true;
+    const activeWithData = data.industries.filter((i) => {
       const b = state.businesses.find((x) => x.industryId === i.id);
       return !!b && (b.factories > 0 || b.materialStock > 0 || b.productStock > 0 || b.lastMonthRevenue > 0);
     });
+    const activeIndustries = activeWithData.length > 0 ? activeWithData : [ind];
 
     const flowDur = state.speed >= 4 ? '0.5s' : state.speed >= 2 ? '0.9s' : state.speed >= 1 ? '1.4s' : '2.4s';
     const invBottleneck = biz.productStock > Math.max(500, biz.lastMonthSold * 2);
@@ -2510,9 +2595,28 @@ function renderCompanyReportModal(): string {
       ? `<span style="color:var(--accent);font-weight:800;">▼${v}${suffix}</span>`
       : `<span style="color:var(--muted);">= 0${suffix}</span>`;
 
+  const isExcited = reportReactionSeed >= 0.5;
+  const luceteOverlay = r.isPositive
+    ? `<div style="position:fixed;right:24px;bottom:14px;display:flex;flex-direction:column;align-items:center;pointer-events:none;z-index:150;" class="drink-anim-1">
+        <div style="position:relative;background:#fff;color:#0f172a;border:2.5px solid #0f172a;border-radius:26px;padding:12px 20px;font-size:16px;font-weight:900;box-shadow:0 10px 24px rgba(0,0,0,0.35);margin-bottom:10px;white-space:nowrap;">
+          ${isExcited ? '캐피탈리즘 호!' : '이게 내 회사라고...?'}
+          <span style="position:absolute;bottom:-10px;right:46px;width:14px;height:14px;background:#fff;border-right:2.5px solid #0f172a;border-bottom:2.5px solid #0f172a;transform:rotate(45deg);"></span>
+        </div>
+        <img src="${encodeURI(isExcited ? '/images/characters/루세트_신남.png' : '/images/characters/루세트_감동.png')}" alt="루세트" style="height:265px;max-width:260px;object-fit:contain;filter:drop-shadow(0 14px 24px rgba(0,0,0,0.55));" />
+      </div>`
+    : `<div style="position:fixed;left:24px;bottom:14px;display:flex;flex-direction:column;align-items:center;pointer-events:none;z-index:150;" class="drink-anim-1">
+        <div style="position:relative;background:#fff;color:#0f172a;border:2.5px solid #0f172a;border-radius:30px;padding:12px 22px;font-size:16px;font-weight:900;box-shadow:0 10px 24px rgba(0,0,0,0.35);margin-bottom:14px;white-space:nowrap;">
+          뭐가 문제지...
+          <span style="position:absolute;bottom:-12px;left:54px;width:12px;height:12px;background:#fff;border:2.5px solid #0f172a;border-radius:50%;"></span>
+          <span style="position:absolute;bottom:-22px;left:44px;width:8px;height:8px;background:#fff;border:2px solid #0f172a;border-radius:50%;"></span>
+        </div>
+        <img src="${encodeURI('/images/characters/루세트_깊은생각.png')}" alt="고민하는 루세트" style="height:265px;max-width:240px;object-fit:contain;filter:drop-shadow(0 14px 24px rgba(0,0,0,0.55));" />
+      </div>`;
+
   return `
     <div style="position:fixed;inset:0;background:rgba(0,0,0,0.72);display:flex;align-items:center;justify-content:center;z-index:148;padding:20px;">
-      <div class="vn-box" style="max-width:720px;width:100%;max-height:88vh;overflow-y:auto;border:2px solid ${r.isPositive ? 'var(--accent)' : 'var(--danger)'};">
+      ${luceteOverlay}
+      <div class="vn-box" style="max-width:720px;width:100%;max-height:88vh;overflow-y:auto;border:2px solid ${r.isPositive ? 'var(--accent)' : 'var(--danger)'};position:relative;z-index:149;">
         <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:2px solid var(--text);margin-bottom:12px;">
           <div>
             <div style="font-size:11px;font-weight:800;letter-spacing:1.2px;color:var(--muted);">${paperName} · SPECIAL EDITION</div>
@@ -2690,6 +2794,16 @@ function renderPortModal(): string {
           <div class="vn-speaker" style="margin:0;">⚓ 무역 항구 — 원자재 매입</div>
           <button id="btn-close-port">닫기 ✕</button>
         </div>
+        ${
+          tutorialStepIdx !== null
+            ? `<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--soft-blue);border:1.5px solid var(--accent);margin-bottom:10px;">
+                <img src="/images/characters/티어.png" style="width:42px;height:42px;object-fit:contain;flex-shrink:0;" />
+                <div style="font-size:12px;line-height:1.5;">
+                  <b style="color:var(--accent);">🧚 티어:</b> "어떤 원자재를 사는 게 좋을지는 주변 시장을 조사해보는 게 좋겠지? 확인했으면 <b>[닫기 ✕]</b>를 눌러 다음 단계로 넘어가자!"
+                </div>
+              </div>`
+            : ''
+        }
         <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">원자재 시세는 매달 변동합니다. 매입한 원자재는 공장에서 제품을 만들 때마다 <b>소모</b>되며, 재고가 없으면 생산이 멈춥니다. 판매가는 평균 매입단가 +15% 아래로 내려가지 않습니다.</p>
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${data.industries
@@ -2789,7 +2903,62 @@ function renderStatGuideModal(): string {
   `;
 }
 
+let antagonistResultPopup: {
+  antName: string;
+  antPortrait: string;
+  choiceLabel: string;
+  success: boolean;
+  probPct: number;
+  text: string;
+  changes: { label: string; good: boolean }[];
+} | null = null;
+
 function renderEventModal(): string {
+  if (antagonistResultPopup) {
+    const r = antagonistResultPopup;
+    const accentColor = r.success ? 'var(--success)' : 'var(--danger)';
+    const luceteImg = r.success ? '/images/characters/루세트_행복.png' : '/images/characters/루세트_눈물.png';
+    return `
+      <div style="position:fixed;inset:0;background:rgba(0,0,0,0.72);display:flex;align-items:center;justify-content:center;z-index:110;padding:20px;">
+        <div class="vn-box" style="max-width:560px;border:2.5px solid ${accentColor};">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <img src="${encodeURI(luceteImg)}" alt="루세트" style="width:74px;height:74px;object-fit:contain;border-radius:12px;background:var(--soft-bg);padding:4px;border:2px solid ${accentColor};" />
+              <div>
+                <div class="vn-speaker" style="background:${accentColor};margin-bottom:5px;font-size:14px;">
+                  ${r.success ? '✅ 방해꾼 대응 성공!' : '💥 방해꾼 대응 실패!'}
+                </div>
+                <div style="font-size:12px;color:var(--muted);">상대: <b>${r.antName}</b> · 선택: ${r.choiceLabel} (성공률 ${r.probPct}%)</div>
+              </div>
+            </div>
+            <img src="${encodeURI(r.antPortrait)}" alt="${r.antName}" style="width:54px;height:54px;border-radius:10px;object-fit:cover;opacity:${r.success ? '0.45' : '1'};border:1.5px solid var(--border);" />
+          </div>
+          <div class="vn-text" style="font-size:15px;margin-bottom:14px;background:var(--soft-bg);padding:12px 14px;border-radius:10px;border-left:4px solid ${accentColor};">
+            ${r.text}
+          </div>
+          ${
+            r.changes.length > 0
+              ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
+                  ${r.changes
+                    .map(
+                      (c) =>
+                        `<span style="font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:${
+                          c.good ? 'rgba(0,180,147,0.14)' : 'rgba(240,68,82,0.14)'
+                        };color:${c.good ? 'var(--success)' : 'var(--danger)'};border:1px solid ${
+                          c.good ? 'rgba(0,180,147,0.35)' : 'rgba(240,68,82,0.35)'
+                        };">${c.label}</span>`
+                    )
+                    .join('')}
+                </div>`
+              : ''
+          }
+          <div style="display:flex;justify-content:flex-end;">
+            <button id="btn-ant-result-ok" class="${r.success ? 'primary' : 'danger'}" style="padding:9px 22px;font-weight:800;">확인 ▶</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
   if (!state.activeEvent) return '';
   const { kind, refId } = state.activeEvent;
 
@@ -2940,32 +3109,32 @@ function renderPlaying(): void {
               lastCashDelta && lastCashDelta.month === state.month && lastCashDelta.amount !== 0
                 ? `<span style="margin-left:6px;font-size:11px;font-weight:800;color:${lastCashDelta.amount > 0 ? 'var(--success)' : 'var(--danger)'};">${lastCashDelta.amount > 0 ? `▲ +${formatKRW(lastCashDelta.amount)}` : `▼ ${formatKRW(lastCashDelta.amount)}`}</span>`
                 : '';
-            return `<div class="stat-pill" style="padding:5px 12px;border:1.5px solid ${cashCol};background:var(--panel);">
+            return `<div class="stat-pill ${state.corpCash < 0 ? 'danger-pulse' : ''}" style="padding:5px 12px;border:1.5px solid ${cashCol};background:var(--panel);">
               <div class="stat-label" style="font-size:10px;">💰 보유 법인 자금</div>
               <div class="stat-value" style="font-size:14px;color:${cashCol};white-space:nowrap;">${formatKRW(state.corpCash)}${deltaHtml}</div>
             </div>`;
           })()}
         </div>
 
-        <div class="hud-group">
+        <div class="hud-group" style="gap:6px;">
           ${
             authUser
-              ? `<button id="btn-google-account" style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1.5px solid var(--accent);font-weight:700;" title="${authUser.email} (클라우드 자동 저장 중 · 클릭하여 계정 관리)">
+              ? `<button id="btn-google-account" style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;font-size:12px;border:1.5px solid var(--accent);font-weight:700;" title="${authUser.email} (클라우드 자동 저장 중 · 클릭하여 계정 관리)">
                   ${authUser.photoURL ? `<img src="${authUser.photoURL}" alt="" style="width:18px;height:18px;border-radius:50%;object-fit:cover;" referrerpolicy="no-referrer" />` : '👤'}
-                  <span style="max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${authUser.displayName}</span>
+                  <span style="max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${authUser.displayName}</span>
                 </button>`
-              : `<button id="btn-google-login" ${authBusy ? 'disabled' : ''} style="display:inline-flex;align-items:center;gap:5px;border:1.5px solid #4285f4;color:#2563eb;font-weight:700;" title="구글 계정으로 로그인해 계정별 클라우드 세이브를 사용합니다">
+              : `<button id="btn-google-login" ${authBusy ? 'disabled' : ''} style="display:inline-flex;align-items:center;gap:5px;padding:5px 9px;font-size:12px;border:1.5px solid #4285f4;color:#2563eb;font-weight:700;" title="구글 계정으로 로그인해 계정별 클라우드 세이브를 사용합니다">
                   🔐 ${authBusy ? '로그인 중...' : 'Google 로그인'}
                 </button>`
           }
-          <div style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:8px;border:1px solid var(--panel-border);background:var(--panel);" title="배경음악 음소거 및 볼륨 조절">
-            <button id="btn-bgm-toggle" style="border:none;background:none;padding:2px 4px;font-size:14px;cursor:pointer;" title="배경음악 켜기/끄기">${!bgmMuted && bgmAudio && !bgmAudio.paused ? '🔊' : '🔇'}</button>
-            <input id="rng-bgm-vol" type="range" min="0" max="100" step="5" value="${Math.round(bgmVolume * 100)}" style="width:68px;cursor:pointer;" />
-            <span id="bgm-vol-pct" style="font-size:11px;color:var(--muted);min-width:28px;text-align:right;">${Math.round(bgmVolume * 100)}%</span>
+          <div style="display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:8px;border:1px solid var(--panel-border);background:var(--panel);" title="배경음악 음소거 및 볼륨 조절">
+            <button id="btn-bgm-toggle" style="border:none;background:none;padding:2px 3px;font-size:14px;cursor:pointer;" title="배경음악 켜기/끄기">${!bgmMuted && bgmAudio && !bgmAudio.paused ? '🔊' : '🔇'}</button>
+            <input id="rng-bgm-vol" type="range" min="0" max="100" step="5" value="${Math.round(bgmVolume * 100)}" style="width:60px;cursor:pointer;" />
+            <span id="bgm-vol-pct" style="font-size:10px;color:var(--muted);min-width:26px;text-align:right;">${Math.round(bgmVolume * 100)}%</span>
           </div>
-          <button id="btn-glossary" title="단축키: ?">❓ 도움말</button>
-          <button id="btn-manual-reset" class="warn">🔄 회차 리셋</button>
-          <button id="btn-reset" class="danger">초기화</button>
+          <button id="btn-glossary" style="padding:5px 9px;font-size:12px;" title="단축키: ?">❓ 도움말</button>
+          <button id="btn-manual-reset" class="warn" style="padding:5px 9px;font-size:12px;">🔄 환생</button>
+          <button id="btn-reset" class="danger" style="padding:5px 9px;font-size:12px;">초기화</button>
         </div>
       </header>
 
@@ -3060,7 +3229,8 @@ function renderPlaying(): void {
                 ? `<button id="btn-embezzle" class="danger" style="width:100%;margin-top:4px;">💸 법인자금 1,000만 원 횡령 (테스트)</button>
                    <button id="btn-run-sim" class="primary" style="width:100%;margin-top:6px;">🧪 50년 밸런스 시뮬레이션</button>
                    <button id="btn-preview-ending" style="width:100%;margin-top:6px;">🎬 해피엔딩 연출 미리보기</button>
-                   <button id="btn-preview-bad-ending" class="danger" style="width:100%;margin-top:6px;">💀 배드엔딩 연출 미리보기</button>
+                   <button id="btn-preview-bad-ending" class="danger" style="width:100%;margin-top:6px;">💀 노역선 배드엔딩 미리보기</button>
+                   <button id="btn-preview-prison-ending" class="danger" style="width:100%;margin-top:6px;">⚖️ 무기징역 엔딩 미리보기</button>
                    <label style="font-size:11px;color:var(--muted);margin-top:4px;cursor:pointer;"><input type="checkbox" id="chk-tut-debug" ${tutDebug ? 'checked' : ''} /> 🐛 튜토리얼 디버그</label>
                    <label style="font-size:11px;color:var(--muted);margin-top:4px;cursor:pointer;"><input type="checkbox" id="chk-footprint" ${showFootprint ? 'checked' : ''} /> 📐 풋프린트 표시</label>`
                 : ''
@@ -3098,6 +3268,16 @@ function renderPlaying(): void {
     ${renderEconomyNewsModal()}
     ${renderEconomyCycleModal()}
     ${renderAuthModal()}
+    ${
+      drinkCutscene
+        ? `<div id="drink-cutscene-overlay" style="position:fixed;inset:0;background:rgba(15,23,42,0.58);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:135;cursor:pointer;gap:12px;">
+            <img src="${encodeURI(drinkCutscene.stage === 1 ? '/images/characters/루세트_술1.png' : '/images/characters/루세트_술2.png')}" alt="술 마시는 루세트" class="${drinkCutscene.stage === 1 ? 'drink-anim-1' : 'drink-anim-2'}" style="height:290px;max-width:85vw;object-fit:contain;filter:drop-shadow(0 16px 32px rgba(0,0,0,0.5));" />
+            <div style="background:var(--panel);color:var(--text);padding:10px 20px;border-radius:999px;font-size:14px;font-weight:800;border:2px solid ${drinkCutscene.overdrank ? 'var(--warn)' : 'var(--accent)'};box-shadow:0 12px 28px rgba(0,0,0,0.35);">
+              ${drinkCutscene.text}
+            </div>
+          </div>`
+        : ''
+    }
     ${renderStartComicModal()}
     ${renderSimModal()}
     ${renderIPOModal()}
@@ -3147,6 +3327,14 @@ function renderPlaying(): void {
     previewEndingMode = 'bad';
     renderEnded();
   });
+  document.getElementById('btn-preview-prison-ending')?.addEventListener('click', () => {
+    setSpeed(0);
+    endingCutIdx = 0;
+    prisonArrestBannerDone = false;
+    lastPrisonFine = 500_000_000;
+    previewEndingMode = 'prison';
+    renderEnded();
+  });
   document.getElementById('btn-close-sim')?.addEventListener('click', () => {
     simResults = null;
     render();
@@ -3171,14 +3359,22 @@ function renderPlaying(): void {
         state.player.hangoverUntilMonth = state.month + 1;
         state.logs.unshift({ month: state.month, text: `🍺 루세트: "크으~ 한 잔 더!" (과음으로 다음 달 숙취: 효율 -10%)`, type: 'warn' });
         showTierToast('건배~ 어머 얼굴이 새빨개졌네? 다음 달 숙취 조심해~');
+        triggerDrinkCutscene(true, stressRed);
       } else {
         state.logs.unshift({ month: state.month, text: `🍺 루세트가 시원하게 한 잔 마셔 스트레스를 풀었습니다! (스트레스 -${stressRed})`, type: 'info' });
         showTierToast('짠~ 오늘 하루도 수고했어 루세트!');
+        triggerDrinkCutscene(false, stressRed);
       }
       advanceTutorialIf('rest_used');
       saveGame(state);
       render();
     }
+  });
+  document.getElementById('drink-cutscene-overlay')?.addEventListener('click', () => {
+    drinkCutsceneTimers.forEach((id) => window.clearTimeout(id));
+    drinkCutsceneTimers = [];
+    drinkCutscene = null;
+    render();
   });
 
   document.getElementById('btn-bgm-toggle')?.addEventListener('click', () => {
@@ -3429,15 +3625,36 @@ function renderPlaying(): void {
     btn.addEventListener('click', () => {
       const ind = data.industries.find((i) => i.id === btn.dataset.ind);
       if (!ind) return;
+      const hadAnyMaterial = state.businesses.some((b) => b.materialStock > 0 || b.lastMonthRevenue > 0);
+      const primary = state.businesses.find((b) => !b.secondary) ?? state.businesses[0];
+
+      // 첫 원자재 매입 시: 아직 다른 업종에 원자재/매출이 없다면 기본 사업부를 해당 업종으로 자동 전환
+      if (!hadAnyMaterial && primary && primary.industryId !== ind.id) {
+        state.businesses = state.businesses.filter((b) => b === primary || b.industryId !== ind.id);
+        primary.industryId = ind.id;
+        primary.sellingPrice = ind.baseMarketPrice;
+        if (primary.grid) {
+          for (const g of primary.grid) {
+            if (g.type === 'factory' && !g.recipeId) {
+              g.recipeId = ind.id as 'apparel' | 'electronics' | 'food';
+            }
+          }
+        }
+        selectedIndustryId = ind.id;
+      }
+
       let biz = state.businesses.find((b) => b.industryId === ind.id);
       if (!biz) {
         biz = createBusinessUnit(ind);
-        biz.secondary = true;
+        biz.secondary = state.businesses.length > 0;
         state.businesses.push(biz);
       }
       const res = buyMaterial(state, biz, ind, 1000);
       if (!res.ok) {
         state.logs.unshift({ month: state.month, text: `⚠️ ${res.msg}`, type: 'warn' });
+      } else {
+        selectedIndustryId = ind.id;
+        syncRecipeBusinesses(state, data.industries);
       }
       saveGame(state);
       render();
@@ -4131,6 +4348,21 @@ function renderPlaying(): void {
       const exp = data.exploits.find((e) => e.id === btn.dataset.exp);
       if (exp) {
         const res = executeExploit(state, exp);
+        if (res.arrested || state.surveillance >= 100) {
+          if (timerId !== null) {
+            window.clearInterval(timerId);
+            timerId = null;
+          }
+          state.speed = 0;
+          state.phase = 'prison';
+          endingCutIdx = 0;
+          prisonArrestBannerDone = false;
+          lastPrisonFine = res.fine ?? 0;
+          exploitEffectBanner = null;
+          saveGame(state);
+          render();
+          return;
+        }
         exploitEffectBanner = { msg: res.msg, caught: !!res.caught, isLegal: exp.category === 'legal' };
         saveGame(state);
         render();
@@ -4207,6 +4439,13 @@ function renderPlaying(): void {
     tutRafId = requestAnimationFrame(trackLoop);
   }
 
+  if (antagonistResultPopup) {
+    document.getElementById('btn-ant-result-ok')?.addEventListener('click', () => {
+      antagonistResultPopup = null;
+      render();
+    });
+  }
+
   if (state.activeEvent) {
     const { kind, refId } = state.activeEvent;
     if (kind === 'antagonist') {
@@ -4215,7 +4454,17 @@ function renderPlaying(): void {
         btn.addEventListener('click', () => {
           const idx = Number(btn.dataset.idx);
           if (ant && ant.responses[idx]) {
-            resolveAntagonistChoice(state, data, ant.responses[idx]);
+            const resp = ant.responses[idx];
+            const res = resolveAntagonistChoice(state, data, resp);
+            antagonistResultPopup = {
+              antName: ant.name,
+              antPortrait: ant.portrait,
+              choiceLabel: resp.label,
+              success: res.success,
+              probPct: res.probPct,
+              text: res.text,
+              changes: res.changes,
+            };
             saveGame(state);
             render();
           }
@@ -4248,6 +4497,7 @@ let reincarnationCutIdx = 0;
 let reincarnationSplashImg = '/images/comic/reset_splash_1.jpg';
 
 function renderBankrupt(): void {
+  playGameBgm('/audio/reincarnation_bgm.mp3');
   app.innerHTML = `
     <div class="vn-overlay">
       <div class="vn-stage">
@@ -4280,6 +4530,7 @@ function renderBankrupt(): void {
 }
 
 function renderPenalty(): void {
+  playGameBgm('/audio/reincarnation_bgm.mp3');
   const isFirstCut = reincarnationCutIdx === 0;
   const imgSrc = isFirstCut ? '/images/comic/reset_bridge.jpg' : reincarnationSplashImg;
   const speaker = isFirstCut ? '🌉 생명의 다리 · 한강' : '✨ 한강의 기적 (재기의 포탈)';
@@ -4330,8 +4581,11 @@ function renderLaborShip(): void {
 }
 
 let endingCutIdx = 0;
-let previewEndingMode: 'none' | 'happy' | 'bad' = 'none';
+let previewEndingMode: 'none' | 'happy' | 'bad' | 'prison' = 'none';
+let prisonArrestBannerDone = false;
+let lastPrisonFine = 0;
 let endingTypeTimer: number | null = null;
+let prisonAutoTimer: number | null = null;
 let endingKeyHandler: ((e: KeyboardEvent) => void) | null = null;
 
 function clearEndingTimers(): void {
@@ -4339,22 +4593,175 @@ function clearEndingTimers(): void {
     window.clearInterval(endingTypeTimer);
     endingTypeTimer = null;
   }
+  if (prisonAutoTimer !== null) {
+    window.clearTimeout(prisonAutoTimer);
+    prisonAutoTimer = null;
+  }
   if (endingKeyHandler) {
     window.removeEventListener('keydown', endingKeyHandler);
     endingKeyHandler = null;
   }
 }
 
+function renderPrisonMangaEnding(endDef: NonNullable<GameDataBundle['endings'][string]>): void {
+  clearEndingTimers();
+  playGameBgm('/audio/prison_bgm.mp3');
+  const panels = endDef.mangaPanels ?? [];
+  if (panels.length === 0) {
+    endingCutIdx = 999;
+    renderEnded();
+    return;
+  }
+
+  // 모든 컷 이미지 사전 로드 (끊김 없는 자연스러운 만화 전환)
+  panels.forEach((p) => {
+    const img = new Image();
+    img.src = encodeURI(p.image);
+  });
+
+  // 0단계: 감시 100% 경찰 발각 경고 화면 (루세트_횡령경찰 + "경찰에게 발각되었습니다")
+  if (!prisonArrestBannerDone) {
+    const fineNotice =
+      lastPrisonFine > 0
+        ? `<div style="margin-top:8px;font-size:13px;color:#fca5a5;font-weight:700;">💸 과징금 ${formatKRW(lastPrisonFine)}이 누적 부채(빚)에 합산되었습니다.</div>`
+        : '';
+    app.innerHTML = `
+      <div class="prison-theater" style="padding-bottom:24px;">
+        <div class="vn-box danger-pulse" style="max-width:560px;text-align:center;border:3px solid #ef4444;background:rgba(15,23,42,0.96);color:#f8fafc;box-shadow:0 0 40px rgba(239,68,68,0.45), 0 0 80px rgba(59,130,246,0.28);">
+          <div style="font-size:13px;font-weight:800;letter-spacing:0.18em;color:#f87171;margin-bottom:10px;">🚨 SURVEILLANCE 100% · EMERGENCY ARREST 🚨</div>
+          <div style="background:#ffffff;border-radius:14px;padding:12px;margin:0 auto 14px;max-width:380px;">
+            <img src="${encodeURI('/images/characters/루세트_횡령경찰.png')}" alt="경찰에게 발각된 루세트" style="width:100%;max-height:240px;object-fit:contain;display:block;margin:0 auto;" />
+          </div>
+          <div style="font-size:24px;font-weight:900;color:#ffffff;letter-spacing:0.04em;">경찰에게 발각되었습니다</div>
+          <div style="font-size:13px;color:#cbd5e1;margin-top:6px;">금융당국 감시 게이지가 100%에 도달하여 긴급 체포되었습니다.</div>
+          ${fineNotice}
+          <div class="vn-actions" style="justify-content:center;margin-top:18px;">
+            <button id="btn-prison-start-manga" class="danger" style="padding:10px 26px;font-size:14px;font-weight:800;">법정으로 이송 ▶</button>
+          </div>
+        </div>
+      </div>
+    `;
+    const proceed = () => {
+      prisonArrestBannerDone = true;
+      endingCutIdx = 0;
+      renderPrisonMangaEnding(endDef);
+    };
+    document.getElementById('btn-prison-start-manga')?.addEventListener('click', proceed);
+    endingKeyHandler = (e: KeyboardEvent) => {
+      if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight') {
+        e.preventDefault();
+        proceed();
+      }
+    };
+    window.addEventListener('keydown', endingKeyHandler);
+    return;
+  }
+
+  const narrationText =
+    endDef.scrollingNarration ??
+    '루세트는 자기가 무슨짓을 했는 지 몰랐습니다  뭐가 잘못된 건지도 몰랐겠죠.  그저 증권계좌에 찍힌 돈만 봤으니까요';
+
+  app.innerHTML = `
+    <div class="prison-theater" id="prison-theater">
+      <div style="position:fixed;top:16px;left:20px;display:flex;align-items:center;gap:6px;z-index:2520;">
+        <span id="prison-page-badge" style="font-size:12px;color:#cbd5e1;padding:6px 12px;background:rgba(15,23,42,0.78);border:1px solid rgba(255,255,255,0.14);border-radius:999px;">1 / ${panels.length}</span>
+      </div>
+      <div style="position:fixed;top:16px;right:20px;display:flex;gap:8px;z-index:2520;">
+        <button id="btn-skip-prison" style="background:rgba(15,23,42,0.82);color:#fff;border:1px solid rgba(255,255,255,0.25);">결산으로 건너뛰기 ⏭</button>
+      </div>
+      <div class="prison-stage" id="prison-stage" title="클릭 또는 Space 키로 다음 컷"></div>
+      <div style="margin-top:14px;font-size:12px;color:rgba(203,213,225,0.72);letter-spacing:0.04em;" id="prison-hint-text">
+        자동으로 이어집니다 · 클릭 또는 Space로 다음 장면
+      </div>
+      <div class="prison-narration-bar">
+        <div class="prison-narration-crawl">${narrationText}</div>
+      </div>
+    </div>
+  `;
+
+  const stageEl = document.getElementById('prison-stage');
+  const badgeEl = document.getElementById('prison-page-badge');
+  const hintEl = document.getElementById('prison-hint-text');
+
+  const showPanel = (idx: number) => {
+    if (prisonAutoTimer !== null) {
+      window.clearTimeout(prisonAutoTimer);
+      prisonAutoTimer = null;
+    }
+    if (idx >= panels.length) {
+      endingCutIdx = panels.length;
+      clearEndingTimers();
+      renderEnded();
+      return;
+    }
+    endingCutIdx = idx;
+    const panel = panels[idx];
+    if (badgeEl) badgeEl.textContent = `${idx + 1} / ${panels.length}`;
+    if (hintEl) {
+      hintEl.textContent =
+        idx === panels.length - 1
+          ? '클릭 또는 Space를 눌러 무기징역 엔딩 결산 보기 ▶'
+          : '자동으로 이어집니다 · 클릭 또는 Space로 다음 장면';
+    }
+    if (stageEl) {
+      const layer = document.createElement('div');
+      layer.className = 'prison-panel-layer';
+      layer.innerHTML = `
+        <img src="${encodeURI(panel.image)}" alt="엔딩 컷 ${idx + 1}" class="prison-panel-img" />
+        ${panel.rightMiniCharacter ? `<img src="${encodeURI(panel.rightMiniCharacter)}" alt="티어" class="prison-mini-tier" />` : ''}
+        ${panel.hallAnnouncement ? `<div class="prison-hall-echo">${panel.hallAnnouncement}</div>` : ''}
+        ${panel.finalCaption ? `<div class="prison-final-caption">${panel.finalCaption}</div>` : ''}
+      `;
+      stageEl.appendChild(layer);
+      // 이전 레이어는 부드러운 크로스페이드 완료 후 정리
+      const oldLayers = Array.from(stageEl.querySelectorAll('.prison-panel-layer')).slice(0, -1);
+      if (oldLayers.length > 0) {
+        window.setTimeout(() => {
+          oldLayers.forEach((el) => el.remove());
+        }, disableAnimations ? 0 : 760);
+      }
+    }
+    const dur = panel.durationMs ?? 3400;
+    prisonAutoTimer = window.setTimeout(() => {
+      showPanel(idx + 1);
+    }, dur);
+  };
+
+  const advancePanel = () => {
+    showPanel(endingCutIdx + 1);
+  };
+
+  document.getElementById('prison-stage')?.addEventListener('click', advancePanel);
+  document.getElementById('btn-skip-prison')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    endingCutIdx = panels.length;
+    clearEndingTimers();
+    renderEnded();
+  });
+  endingKeyHandler = (e: KeyboardEvent) => {
+    if (e.code === 'Space' || e.code === 'ArrowRight' || e.code === 'Enter') {
+      e.preventDefault();
+      advancePanel();
+    }
+  };
+  window.addEventListener('keydown', endingKeyHandler);
+
+  showPanel(endingCutIdx);
+}
+
 function renderEnded(): void {
   clearEndingTimers();
-  const isPreview = previewEndingMode !== 'none' && state.phase !== 'labor_ship';
-  const endKey: 'happy' | 'bad' =
-    state.phase === 'labor_ship'
+  const isPreview = previewEndingMode !== 'none' && state.phase !== 'labor_ship' && state.phase !== 'prison';
+  const endKey: 'happy' | 'bad' | 'prison' =
+    state.phase === 'prison'
+      ? 'prison'
+      : state.phase === 'labor_ship'
       ? 'bad'
       : previewEndingMode !== 'none'
       ? previewEndingMode
       : determineEndingKey(state, data.balance);
   const victory = endKey === 'happy';
+  const isPrison = endKey === 'prison';
   const totalAssets = previewEndingMode === 'happy' ? Math.max(state.maturityTargetDebt, getTotalCorpAssets(state)) : getTotalCorpAssets(state);
   const endDef = data.endings[endKey] ?? data.endings.happy;
 
@@ -4365,6 +4772,13 @@ function renderEnded(): void {
       saveGame(state);
     }
   }
+
+  if (isPrison && endDef?.mangaPanels && endingCutIdx < endDef.mangaPanels.length) {
+    renderPrisonMangaEnding(endDef);
+    return;
+  }
+
+  playGameBgm(isPrison ? '/audio/prison_bgm.mp3' : victory ? '/audio/happy_ending_bgm.mp3' : '/audio/bad_ending_bgm.mp3');
 
   const cuts = endDef?.cuts ?? [];
   if (endingCutIdx < cuts.length) {
@@ -4470,13 +4884,22 @@ function renderEnded(): void {
   const unpaidDebt = Math.max(1, state.currentDebt - Math.max(0, totalAssets));
   const laborHours = Math.ceil(unpaidDebt / 5000);
   const laborYears = Math.round(laborHours / (24 * 365));
-  const settlementBg = victory ? '/images/backgrounds/일반 사무실.png' : '/images/backgrounds/아틀리에호_노역.jpg';
+  const settlementBg = victory
+    ? '/images/backgrounds/일반 사무실.png'
+    : isPrison
+    ? '/images/endings/prison_6.png'
+    : '/images/backgrounds/아틀리에호_노역.jpg';
+  const settlementThumb = victory
+    ? '/images/characters/루세트_감동.png'
+    : isPrison
+    ? '/images/endings/prison_9.png'
+    : '/images/characters/루세트_눈물.png';
 
   app.innerHTML = `
-    <div class="vn-overlay" style="justify-content:center;background:linear-gradient(rgba(15,23,42,0.52), rgba(15,23,42,0.86)), url('${encodeURI(settlementBg)}') center/cover no-repeat;">
+    <div class="vn-overlay" style="justify-content:center;background:linear-gradient(rgba(15,23,42,0.58), rgba(15,23,42,0.9)), url('${encodeURI(settlementBg)}') center/cover no-repeat;">
       <div class="vn-box" style="max-width:660px;border-color:${victory ? 'var(--success)' : 'var(--danger)'};">
         <div style="display:flex;align-items:center;gap:14px;margin-bottom:12px;">
-          <img src="${victory ? '/images/characters/루세트_감동.png' : '/images/characters/루세트_눈물.png'}" style="width:72px;height:72px;object-fit:contain;border-radius:14px;background:var(--soft-bg);padding:4px;" />
+          <img src="${settlementThumb}" style="width:72px;height:72px;object-fit:contain;border-radius:14px;background:${isPrison ? '#fff' : 'var(--soft-bg)'};padding:4px;" />
           <div>
             <div class="vn-speaker" style="background:${victory ? 'var(--success)' : 'var(--danger)'};margin-bottom:4px;">${endDef?.title ?? '엔딩'}</div>
             <div style="font-size:13px;color:var(--muted);">${endDef?.subtitle ?? ''}</div>
@@ -4487,15 +4910,17 @@ function renderEnded(): void {
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
           <div class="stat-pill"><div class="stat-label">최종 총자산</div><div class="stat-value cash">${formatKRW(totalAssets)}</div></div>
-          <div class="stat-pill"><div class="stat-label">만기 상환 부채</div><div class="stat-value" style="color:${victory ? 'var(--success)' : 'var(--danger)'};">${formatKRW(state.currentDebt)}</div></div>
+          <div class="stat-pill"><div class="stat-label">${isPrison ? '당시 누적 부채' : '만기 상환 부채'}</div><div class="stat-value" style="color:${victory ? 'var(--success)' : 'var(--danger)'};">${formatKRW(state.currentDebt)}</div></div>
           ${
             victory
               ? `<div class="stat-pill"><div class="stat-label">자산 구성 비중</div><div style="font-size:12px;">사업 <b>${bizPct}%</b> · 주식 <b>${stockPct}%</b> · 현금 <b>${cashPct}%</b></div></div>`
+              : isPrison
+              ? `<div class="stat-pill" style="border:1px solid var(--danger);"><div class="stat-label">⚖️ 최종 선고</div><div style="font-size:12px;color:var(--danger);font-weight:800;">무기징역 (감시 게이지 ${Math.round(state.surveillance)}%)</div></div>`
               : `<div class="stat-pill" style="border:1px solid var(--danger);"><div class="stat-label">🚢 시급 5,000원 예상 노역</div><div style="font-size:12px;color:var(--danger);font-weight:800;">약 ${laborYears.toLocaleString()}년 (${laborHours.toLocaleString()}시간)</div></div>`
           }
           <div class="stat-pill"><div class="stat-label">플레이 통계</div><div style="font-size:12px;">${state.cycle}회차 · ${state.month}개월 · 최고 ${formatKRW(state.maxAssetsThisCycle)}</div></div>
         </div>
-        <div style="font-size:13px;color:${victory ? 'var(--accent)' : 'var(--warn)'};margin-bottom:14px;">${victory ? '✨' : '⚓'} ${endDef?.bonusText ?? ''}</div>
+        <div style="font-size:13px;color:${victory ? 'var(--accent)' : 'var(--warn)'};margin-bottom:14px;">${victory ? '✨' : isPrison ? '⚖️' : '⚓'} ${endDef?.bonusText ?? ''}</div>
         <div class="vn-actions">
           ${
             isPreview
@@ -4505,7 +4930,7 @@ function renderEnded(): void {
                  <button id="btn-end-reset" class="primary">새 게임 시작</button>`
               : `<button id="btn-end-main">메인으로</button>
                  <button id="btn-end-reset">새 게임 시작</button>
-                 <button id="btn-end-bankrupt-reset" class="primary">🔄 파산 리셋 (다음 회차)</button>`
+                 <button id="btn-end-bankrupt-reset" class="primary">🔄 환생하기 (다음 회차)</button>`
           }
         </div>
       </div>
@@ -4516,6 +4941,7 @@ function renderEnded(): void {
     clearEndingTimers();
     previewEndingMode = 'none';
     endingCutIdx = 0;
+    playGameBgm();
     render();
   });
   document.getElementById('btn-end-reset')?.addEventListener('click', () => {
@@ -4524,20 +4950,23 @@ function renderEnded(): void {
     endingCutIdx = 0;
     clearSave();
     state = createInitialGameState(data.balance, 1, 0, data.stocks, 'normal', 1.0, data.competitors);
+    playGameBgm();
     render();
   });
   document.getElementById('btn-end-main')?.addEventListener('click', () => {
     clearEndingTimers();
     previewEndingMode = 'none';
     endingCutIdx = 0;
+    playGameBgm();
     renderTitleScreen();
   });
   document.getElementById('btn-end-bankrupt-reset')?.addEventListener('click', () => {
     clearEndingTimers();
     previewEndingMode = 'none';
     endingCutIdx = 0;
-    state = executeCycleReset(state, data, '만기 상환 실패 리셋');
+    state = executeCycleReset(state, data, isPrison ? '감시 100% 무기징역 환생' : '만기 상환 실패 환생');
     saveGame(state);
+    playGameBgm();
     render();
   });
 }
@@ -4545,31 +4974,34 @@ function renderEnded(): void {
 function renderTitleScreen(): void {
   const saved = loadGame();
   app.innerHTML = `
-    <div class="vn-overlay" style="justify-content:center;">
-      <div class="vn-box" style="max-width:560px;text-align:center;">
-        <div style="display:flex;justify-content:center;gap:24px;margin-bottom:16px;">
-          <img src="/images/characters/루세트.png" style="height:120px;object-fit:contain;" />
-          <img src="/images/characters/티어.png" style="height:120px;object-fit:contain;" />
-        </div>
-        <div style="font-size:26px;font-weight:800;margin-bottom:6px;">💸 캐피탈리즘 호!</div>
-        <div style="font-size:14px;color:var(--muted);margin-bottom:16px;">인생역전 청년사업가 · 경영 &amp; 주식 시뮬레이션</div>
-        ${
-          authUser
-            ? `<div style="display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:rgba(22,163,74,0.12);border:1.5px solid var(--success);color:var(--success);font-size:12px;font-weight:800;margin-bottom:16px;">
-                ${authUser.photoURL ? `<img src="${authUser.photoURL}" alt="" style="width:20px;height:20px;border-radius:50%;object-fit:cover;" referrerpolicy="no-referrer" />` : '✅'}
-                <span>${authUser.displayName} (${authUser.email}) 로그인됨</span>
-              </div>`
-            : `<div style="font-size:12px;color:var(--muted);margin-bottom:16px;">게스트 모드 (Google 로그인 시 계정별 클라우드 저장)</div>`
-        }
-        <div style="display:flex;flex-direction:column;gap:10px;max-width:300px;margin:0 auto;">
+    <div class="vn-overlay" style="justify-content:center;align-items:center;background:radial-gradient(circle at top, #f8fafc 0%, #e2e8f0 100%);padding:16px;">
+      <div style="position:relative;width:min(1080px, 96vw);aspect-ratio:16/9;max-height:90vh;border-radius:22px;overflow:hidden;box-shadow:0 28px 70px rgba(15,23,42,0.28);border:2px solid rgba(15,23,42,0.1);background:#fff url('/images/backgrounds/title_bg.jpg') center/cover no-repeat;">
+        <!-- 포스터 바로 아래 중앙 빈 공간: 루세티아 스타일 브론즈-골드 명판 버튼 -->
+        <div style="position:absolute;left:50%;top:61.5%;transform:translateX(-50%);width:min(380px, 38%);display:flex;flex-direction:column;gap:12px;">
+          <button id="btn-title-new" class="title-plaque-btn">
+            <span class="title-plaque-text" style="font-size:20px;">새 게임 시작</span>
+          </button>
           ${
             saved
-              ? `<button id="btn-title-continue" class="primary" style="padding:12px;font-size:15px;">▶ 이어하기 (${saved.cycle}회차 · ${Math.floor(saved.month / 12) + 1}년 ${(saved.month % 12) + 1}월)</button>`
+              ? `<button id="btn-title-continue" class="title-plaque-btn">
+                  <span class="title-plaque-text" style="font-size:17px;">이어하기 (${saved.cycle}회차 ${Math.floor(saved.month / 12) + 1}년 ${(saved.month % 12) + 1}월)</span>
+                </button>`
               : ''
           }
-          <button id="btn-title-new" class="${saved ? '' : 'primary'}" style="padding:12px;font-size:15px;">✨ 새 게임 시작</button>
-          <button id="btn-title-google" style="padding:10px;font-size:13px;border:1.5px solid #4285f4;color:#2563eb;font-weight:700;">
-            ${authUser ? `👤 ${authUser.displayName} (계정 관리 / 전환)` : '🔐 Google 계정으로 로그인'}
+        </div>
+
+        <!-- 하단 갈색 책상 영역 안: 타이틀 문구(좌) & 클릭 가능한 Google 로그인/계정(우) -->
+        <div style="position:absolute;left:0;right:0;bottom:0;height:11%;display:flex;align-items:center;justify-content:space-between;padding:0 28px;color:#fef3c7;">
+          <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
+            <span style="font-size:19px;font-weight:900;color:#fde047;letter-spacing:-0.3px;">💸 캐피탈리즘 호!</span>
+            <span style="font-size:13px;font-weight:600;color:#f8fafc;opacity:0.92;">경영 · 주식 · 거시경제 시뮬레이션</span>
+          </div>
+          <button id="btn-title-google" style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.34);color:#fff;font-size:12px;font-weight:700;cursor:pointer;">
+            ${
+              authUser
+                ? `${authUser.photoURL ? `<img src="${authUser.photoURL}" alt="" style="width:18px;height:18px;border-radius:50%;object-fit:cover;" referrerpolicy="no-referrer" />` : '✅'}<span>${authUser.displayName} 로그인됨</span>`
+                : '🔐 Google 로그인'
+            }
           </button>
         </div>
       </div>
@@ -4637,7 +5069,7 @@ function render(): void {
     renderBankrupt();
   } else if (state.phase === 'penalty') {
     renderPenalty();
-  } else if (state.phase === 'labor_ship') {
+  } else if (state.phase === 'labor_ship' || state.phase === 'prison') {
     renderLaborShip();
   } else if (state.phase === 'ended') {
     renderEnded();
@@ -4690,6 +5122,12 @@ async function bootstrap(): Promise<void> {
   });
   window.addEventListener('pointerdown', (e) => {
     const target = e.target as HTMLElement | null;
+    const btn = target?.closest('button') as HTMLButtonElement | null;
+    if (btn && !btn.disabled && !disableAnimations) {
+      btn.classList.remove('btn-tap-feedback');
+      void btn.offsetWidth;
+      btn.classList.add('btn-tap-feedback');
+    }
     if (target?.closest('#btn-bgm-toggle')) return;
     if ((state.phase === 'playing' || state.phase === 'opening') && !bgmMuted && (!bgmAudio || bgmAudio.paused)) {
       playGameBgm();

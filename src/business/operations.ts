@@ -500,7 +500,7 @@ export function syncRecipeBusinesses(state: GameState, industries: IndustryData[
   const connectedFactories = primary.grid.filter((g) => g.type === 'factory' && g.connected);
   const levelByRecipe: Record<string, number> = {};
   for (const f of connectedFactories) {
-    const r = f.recipeId ?? 'apparel';
+    const r = f.recipeId ?? primary.industryId;
     levelByRecipe[r] = (levelByRecipe[r] ?? 0) + f.level;
   }
 

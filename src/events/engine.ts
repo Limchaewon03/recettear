@@ -1,5 +1,6 @@
 import { AntagonistResponse, GameDataBundle, MarketEventData, NPCData } from '../types/data';
 import { GameState } from '../types/game';
+import { formatKRW } from '../core/finance';
 
 export function rollMonthlyEvent(state: GameState, data: GameDataBundle, isTutorialActive = false): void {
   if (isTutorialActive || state.speed === 0) return;
@@ -106,11 +107,23 @@ function applyEffectMap(state: GameState, eff: Record<string, number>, data?: Ga
   if (eff.mood) state.player.mood = Math.max(0, Math.min(100, state.player.mood + eff.mood));
 }
 
+export interface AntagonistResolveResult {
+  success: boolean;
+  probPct: number;
+  text: string;
+  changes: { label: string; good: boolean }[];
+}
+
 export function resolveAntagonistChoice(
   state: GameState,
   data: GameDataBundle,
   resp: AntagonistResponse
-): string {
+): AntagonistResolveResult {
+  const prevCash = state.corpCash;
+  const prevRep = state.player.reputation;
+  const prevStress = state.player.stress;
+  const prevMood = state.player.mood;
+
   if (resp.cost > 0) {
     state.corpCash -= resp.cost;
   }
@@ -123,19 +136,34 @@ export function resolveAntagonistChoice(
     0.95,
     Math.max(0.05, resp.baseSuccessProb + resp.repWeight * state.player.reputation + npcBonus + stressMod + repMod)
   );
+  const probPct = Math.round(prob * 100);
   const success = Math.random() < prob;
 
   if (success) {
     applyEffectMap(state, resp.successEffect, data);
     state.logs.unshift({ month: state.month, text: `✅ ${resp.successText}`, type: 'good' });
-    state.activeEvent = null;
-    return resp.successText;
   } else {
     applyEffectMap(state, resp.failEffect, data);
     state.logs.unshift({ month: state.month, text: `💥 ${resp.failText}`, type: 'danger' });
-    state.activeEvent = null;
-    return resp.failText;
   }
+  state.activeEvent = null;
+
+  const changes: { label: string; good: boolean }[] = [];
+  const dCash = state.corpCash - prevCash;
+  const dRep = state.player.reputation - prevRep;
+  const dStress = state.player.stress - prevStress;
+  const dMood = state.player.mood - prevMood;
+  if (dCash !== 0) changes.push({ label: `💰 자금 ${dCash > 0 ? '+' : '-'}${formatKRW(Math.abs(dCash))}`, good: dCash > 0 });
+  if (dRep !== 0) changes.push({ label: `⭐ 평판 ${dRep > 0 ? '+' : ''}${dRep}`, good: dRep > 0 });
+  if (dStress !== 0) changes.push({ label: `😰 스트레스 ${dStress > 0 ? '+' : ''}${dStress}`, good: dStress < 0 });
+  if (dMood !== 0) changes.push({ label: `😊 기분 ${dMood > 0 ? '+' : ''}${dMood}`, good: dMood > 0 });
+
+  return {
+    success,
+    probPct,
+    text: success ? resp.successText : resp.failText,
+    changes,
+  };
 }
 
 export function resolveNpcChoice(state: GameState, npc: NPCData, hire: boolean): void {

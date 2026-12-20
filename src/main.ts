@@ -64,7 +64,9 @@ import {
 } from './business/competitors';
 import { borrowBankLoan, getBankLoanTerms, getDifficultyBaseRate, getEconomyConfig, getEffectiveBaseRate, repayBankLoan } from './core/bank';
 import {
-  getNpcAntagonistBonus,
+  getAntagonistTimeScale,
+  getScaledAntagonistCost,
+  getScaledAntagonistProb,
   resolveAntagonistChoice,
   resolveMarketEvent,
   resolveNpcChoice,
@@ -127,6 +129,7 @@ function showTierToast(msg: string): void {
 }
 let pendingLandAction: { x: number; y: number; kind: 'forest' | 'land'; cost: number } | null = null;
 let newsDigestOpen = false;
+let disableNewsDigest = localStorage.getItem('cap_no_news_digest') === '1';
 let scanningMarketIndId: string | null = null;
 let exploitEffectBanner: { msg: string; caught: boolean; isLegal: boolean } | null = null;
 let stockSortKey: 'none' | 'price' | 'change' | 'holding' = 'none';
@@ -473,6 +476,7 @@ function advanceTurns(months: number): void {
       tutorialStepIdx === null &&
       state.phase === 'playing' &&
       done === months &&
+      !disableNewsDigest &&
       !activeCompanyReport &&
       !activeEconomyNews &&
       !state.activeEvent
@@ -1472,7 +1476,7 @@ function renderTabContent(): string {
                         💎 VIP 충성고객 락인 (${ind.name}) ${biz.vipLockIn ? '<span style="font-size:11px;padding:2px 8px;border-radius:999px;background:#7C3AED;color:#fff;margin-left:6px;">가동 중</span>' : ''}
                       </div>
                       <div style="font-size:12px;color:var(--muted);margin-top:3px;">
-                        브랜드 70 이상 해금 · 유지비 월 5,000만 원 · <b>브랜드 상한 100→120</b> · 하락 50% 완화 · <b>최소 점유율 32% 바닥 방어</b>
+                        브랜드 70 이상 해금 · 유지비 월 8,000만 원 · <b>브랜드 상한 100→120</b> · 하락 50% 완화 · <b>적정가(≤1.25배) 경쟁력 +15%</b> (폭리 &gt;1.4배 시 이탈 페널티)
                       </div>
                     </div>
                     <button id="btn-toggle-vip-lockin" class="${biz.vipLockIn ? 'warn' : 'primary'}" ${!biz.vipLockIn && biz.brand < 70 ? 'disabled' : ''} style="padding:9px 16px;font-weight:800;">
@@ -1505,7 +1509,7 @@ function renderTabContent(): string {
                     : v < 0
                     ? `<span style="color:var(--accent);font-size:10px;font-weight:700;">▼${isPrice ? formatUnitKRW(Math.abs(v)) : Math.abs(v)}</span>`
                     : '';
-                const pIcon = c.personality === '공격적' ? '⚔️' : c.personality === '모방형' ? '🪞' : '🛡️';
+                const pIcon = c.personality === '공격적' ? '⚔️' : c.personality === '모방형' ? '🎭' : '🛡️';
                 const portrait = c.logo ? encodeURI(c.logo) : '/images/characters/직원_프로필.png';
                 const stakePct = getCompetitorStakePct(state, c, data.balance);
                 const statusBadge = c.mergedByPlayer
@@ -2172,20 +2176,27 @@ function renderTabContent(): string {
           ${
             state.holdings.length === 0
               ? `<div style="font-size:13px;color:var(--muted);">보유 종목 없음</div>`
-              : `<div style="display:flex;flex-direction:column;gap:8px;max-height:160px;overflow-y:auto;">
+              : `<div style="display:flex;flex-direction:column;gap:8px;max-height:190px;overflow-y:auto;">
                   ${state.holdings
                     .map((h) => {
                       const st = state.stocks.find((s) => s.id === h.stockId);
                       if (!st) return '';
                       const val = st.price * h.shares;
                       const pnl = (st.price - h.avgPrice) * h.shares;
-                      const pct = ((st.price - h.avgPrice) / h.avgPrice) * 100;
+                      const pct = h.avgPrice > 0 ? ((st.price - h.avgPrice) / h.avgPrice) * 100 : 0;
                       const weight = totalPortfolioVal > 0 ? ((val / totalPortfolioVal) * 100).toFixed(1) : '0';
-                      return `<div class="stat-pill" style="font-size:12px;padding:8px 10px;">
-                        <div style="display:flex;justify-content:space-between;"><b>${st.name}</b><span style="color:var(--muted)">비중 ${weight}%</span></div>
-                        <div>${h.shares.toLocaleString()}주 · 평단 ${h.avgPrice.toLocaleString()}원 → ${st.price.toLocaleString()}원</div>
-                        <div style="font-weight:700;color:${pnl >= 0 ? 'var(--danger)' : 'var(--accent)'};">${pnl >= 0 ? '+' : ''}${formatKRW(pnl)} (${pct.toFixed(1)}%)</div>
-                      </div>`;
+                      const isSel = st.id === selStock?.id;
+                      const up = pnl >= 0;
+                      const badgeBg = up ? 'rgba(240,68,82,0.14)' : 'rgba(49,130,246,0.14)';
+                      const badgeColor = up ? 'var(--danger)' : 'var(--accent)';
+                      return `<button type="button" class="btn-holding-pick" data-stock="${st.id}" style="width:100%;text-align:left;font-size:12px;padding:9px 10px;border-radius:10px;background:${isSel ? 'var(--soft-blue)' : 'var(--soft-bg)'};border:1.5px solid ${isSel ? 'var(--accent)' : 'var(--panel-border)'};cursor:pointer;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">
+                          <b style="font-size:13px;">${st.name}</b>
+                          <span style="font-size:11.5px;font-weight:800;padding:2px 7px;border-radius:999px;background:${badgeBg};color:${badgeColor};">${up ? '▲' : '▼'} ${up ? '+' : ''}${pct.toFixed(1)}%</span>
+                        </div>
+                        <div style="font-size:11px;color:var(--muted);">${h.shares.toLocaleString()}주 · 평단 <b>${h.avgPrice.toLocaleString()}</b> → <b>${st.price.toLocaleString()}원</b> · 비중 ${weight}%</div>
+                        <div style="font-weight:800;color:${badgeColor};margin-top:2px;">평가손익 ${up ? '+' : ''}${formatKRW(pnl)}</div>
+                      </button>`;
                     })
                     .join('')}
                 </div>`
@@ -2211,7 +2222,8 @@ function renderTabContent(): string {
               .map((s, idx) => {
                 const diffPct = s.prevPrice > 0 ? ((s.price - s.prevPrice) / s.prevPrice) * 100 : 0;
                 const color = diffPct >= 0 ? 'var(--danger)' : 'var(--accent)';
-                const isOwned = state.holdings.some((h) => h.stockId === s.id);
+                const holding = state.holdings.find((h) => h.stockId === s.id);
+                const holdingPct = holding && holding.avgPrice > 0 ? ((s.price - holding.avgPrice) / holding.avgPrice) * 100 : 0;
                 const linkedComp = (state.competitors ?? []).find((c) => c.stockId === s.id);
                 const compStake = linkedComp ? getCompetitorStakePct(state, linkedComp, data.balance) : 0;
                 return `
@@ -2226,7 +2238,7 @@ function renderTabContent(): string {
                     </div>
                     <span style="font-size:13px;font-weight:700;text-align:right;">${s.price.toLocaleString()}</span>
                     <span style="font-size:12px;font-weight:700;color:${color};text-align:right;">${diffPct >= 0 ? '+' : ''}${diffPct.toFixed(1)}%</span>
-                    <span style="font-size:11px;text-align:right;">${isOwned ? '<span style="color:var(--success);font-weight:700;">● 보유</span>' : '-'}</span>
+                    <span style="font-size:11px;text-align:right;white-space:nowrap;">${holding ? `<span style="color:${holdingPct >= 0 ? 'var(--danger)' : 'var(--accent)'};font-weight:800;">${holdingPct >= 0 ? '+' : ''}${holdingPct.toFixed(1)}%</span>` : '-'}</span>
                   </button>
                 `;
               })
@@ -2256,6 +2268,22 @@ function renderTabContent(): string {
               <button id="btn-chart-line" class="${chartType === 'line' ? 'active' : ''}">선</button>
             </div>
           </div>
+          ${
+            selHolding && selStock
+              ? (() => {
+                  const hDiff = selStock.price - selHolding.avgPrice;
+                  const hPct = selHolding.avgPrice > 0 ? (hDiff / selHolding.avgPrice) * 100 : 0;
+                  const hPnl = hDiff * selHolding.shares;
+                  const hUp = hDiff >= 0;
+                  const hColor = hUp ? 'var(--danger)' : 'var(--accent)';
+                  const hBg = hUp ? 'rgba(240,68,82,0.09)' : 'rgba(49,130,246,0.09)';
+                  return `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:9px 12px;border-radius:10px;background:${hBg};border:1px solid ${hColor};margin-bottom:10px;font-size:12.5px;">
+                    <div>📌 내 평단가 <b>${selHolding.avgPrice.toLocaleString()}원</b> <span style="color:var(--muted);">(${selHolding.shares.toLocaleString()}주 보유)</span></div>
+                    <div style="font-weight:800;color:${hColor};">평단 대비 ${hUp ? '▲' : '▼'} ${hUp ? '+' : ''}${hPct.toFixed(1)}% (${hUp ? '+' : ''}${formatKRW(hPnl)})</div>
+                  </div>`;
+                })()
+              : ''
+          }
 
           <div style="display:flex;gap:6px;margin-bottom:10px;">
             <button class="rng-btn ${chartRange === '1M' ? 'active' : ''}" data-rng="1M">1개월</button>
@@ -2932,7 +2960,7 @@ function renderCompanyReportModal(): string {
         </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-size:11px;color:var(--muted);">📁 이 리포트는 [⑤ 기록] 탭에 자동 저장됩니다.</span>
+          <span style="font-size:11px;color:var(--muted);">📁 이 리포트는 [⑥ 기록] 탭에 자동 저장됩니다.</span>
           <button id="btn-close-report" class="primary">확인 ▶</button>
         </div>
       </div>
@@ -3044,10 +3072,13 @@ function renderNewsDigestModal(): string {
         </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <span style="font-size:11px;color:var(--muted);">⏸ 10개월마다 발행되는 정기 종합 뉴스입니다.</span>
-          <div style="display:flex;gap:8px;">
-            <button id="btn-close-news-pause">확인 (일시정지 유지)</button>
-            <button id="btn-close-news-resume" class="primary">확인 후 1x 진행 ▶</button>
+          <div style="font-size:11px;color:var(--muted);line-height:1.45;">
+            <div>⏸ 10개월마다 발행되는 정기 종합 뉴스입니다.</div>
+            <div>💡 끄기 방법: 좌측 <b>[⚙️ 설정 → 📰 10개월 통합뉴스 끄기]</b> 체크 (또는 우측 버튼)</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btn-disable-news-now" style="font-size:12px;">🔕 앞으로 끄기</button>
+            <button id="btn-close-news-pause" class="primary">확인</button>
           </div>
         </div>
       </div>
@@ -3239,7 +3270,7 @@ function renderEventModal(): string {
                 <div style="font-size:12px;color:var(--muted);">상대: <b>${r.antName}</b> · 선택: ${r.choiceLabel} (성공률 ${r.probPct}%)</div>
               </div>
             </div>
-            <img src="${encodeURI(r.antPortrait)}" alt="${r.antName}" style="width:54px;height:54px;border-radius:10px;object-fit:cover;opacity:${r.success ? '0.45' : '1'};border:1.5px solid var(--border);" />
+            <img src="${encodeURI(r.antPortrait)}" alt="${r.antName}" style="width:54px;height:54px;border-radius:10px;object-fit:contain;background:var(--soft-bg);padding:2px;opacity:${r.success ? '0.45' : '1'};border:1.5px solid var(--border);" />
           </div>
           <div class="vn-text" style="font-size:15px;margin-bottom:14px;background:var(--soft-bg);padding:12px 14px;border-radius:10px;border-left:4px solid ${accentColor};">
             ${r.text}
@@ -3273,29 +3304,26 @@ function renderEventModal(): string {
   if (kind === 'antagonist') {
     const ant = data.antagonists.find((a) => a.id === refId);
     if (!ant) return '';
-    const npcBonus = getNpcAntagonistBonus(state, data);
-    const highStressPen = data.balance.stressHighPenalty ?? -0.08;
-    const stressMod = state.player.stress >= 80 ? highStressPen : state.player.stress <= 30 ? 0.05 : 0;
-    const repMod = state.player.reputation >= 70 ? 0.05 : 0;
+    const timeScale = getAntagonistTimeScale(state);
     return `
       <div style="position:fixed;inset:0;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px;">
         <div class="vn-box" style="max-width:640px;">
           <div style="display:flex;gap:16px;align-items:center;margin-bottom:14px;">
-            <img src="${encodeURI(ant.portrait)}" style="width:96px;height:96px;border-radius:10px;object-fit:cover;border:2px solid var(--danger);" />
+            <img src="${encodeURI(ant.portrait)}" style="width:96px;height:96px;border-radius:10px;object-fit:contain;background:var(--soft-bg);padding:4px;border:2px solid var(--danger);" />
             <div>
               <div class="vn-speaker" style="background:var(--danger);margin-bottom:4px;">⚠️ 방해꾼 등장: ${ant.name}</div>
-              <div style="font-size:12px;color:var(--muted);">${ant.title}</div>
+              <div style="font-size:12px;color:var(--muted);">${ant.title}${timeScale > 1 ? ` · 규모 스케일 ×${timeScale}` : ''}</div>
             </div>
           </div>
           <div class="vn-text" style="font-size:15px;">"${ant.dialogue}"</div>
           <div style="display:flex;flex-direction:column;gap:8px;">
             ${ant.responses
               .map((r, idx) => {
-                const prob = Math.round(
-                  Math.min(0.95, Math.max(0.05, r.baseSuccessProb + r.repWeight * state.player.reputation + npcBonus + stressMod + repMod)) * 100
-                );
+                const prob = Math.round(getScaledAntagonistProb(state, data, r) * 100);
+                const actualCost = getScaledAntagonistCost(state, r);
+                const costBadge = actualCost > 0 ? `<span style="font-size:11px;color:var(--danger);margin-left:6px;">(실제 비용 ${formatKRW(actualCost)})</span>` : '';
                 return `<button class="evt-ant-btn" data-idx="${idx}" style="text-align:left;padding:10px 14px;">
-                  <b>${r.label}</b> <span style="color:var(--accent);float:right;">성공률 ${prob}%</span>
+                  <b>${r.label}</b>${costBadge} <span style="color:var(--accent);float:right;">성공률 ${prob}%</span>
                 </button>`;
               })
               .join('')}
@@ -3544,6 +3572,9 @@ function renderPlaying(): void {
             </label>
             <label style="font-size:12px;color:var(--muted);cursor:pointer;">
               <input type="checkbox" id="chk-no-anim" ${disableAnimations ? 'checked' : ''} /> ⏸ 애니메이션 끄기
+            </label>
+            <label style="font-size:12px;color:var(--muted);cursor:pointer;">
+              <input type="checkbox" id="chk-no-news" ${disableNewsDigest ? 'checked' : ''} /> 📰 10개월 통합뉴스 끄기
             </label>
             <label style="font-size:12px;color:var(--muted);">
               티어 해설:
@@ -3807,6 +3838,11 @@ function renderPlaying(): void {
     document.body.classList.toggle('no-anim', disableAnimations);
     render();
   });
+  document.getElementById('chk-no-news')?.addEventListener('change', (e) => {
+    disableNewsDigest = (e.target as HTMLInputElement).checked;
+    localStorage.setItem('cap_no_news_digest', disableNewsDigest ? '1' : '0');
+    render();
+  });
 
   document.getElementById('chk-dev-mode')?.addEventListener('change', (e) => {
     devMode = (e.target as HTMLInputElement).checked;
@@ -3832,13 +3868,17 @@ function renderPlaying(): void {
     render();
   });
   document.getElementById('btn-land-confirm')?.addEventListener('click', () => {
-    const indCur = data.industries.find((i) => i.id === selectedIndustryId) ?? data.industries[0];
-    const bizCur = state.businesses.find((b) => b.industryId === indCur.id);
-    if (pendingLandAction && bizCur) {
+    let gridBizCur = state.businesses.find((b) => !b.secondary) ?? state.businesses[0];
+    if (!gridBizCur) {
+      const indCur = data.industries.find((i) => i.id === selectedIndustryId) ?? data.industries[0];
+      gridBizCur = createBusinessUnit(indCur);
+      state.businesses.push(gridBizCur);
+    }
+    if (pendingLandAction && gridBizCur) {
       if (pendingLandAction.kind === 'forest') {
-        clearForestTile(state, bizCur, pendingLandAction.x, pendingLandAction.y, pendingLandAction.cost);
+        clearForestTile(state, gridBizCur, pendingLandAction.x, pendingLandAction.y, pendingLandAction.cost);
       } else {
-        buyLandTile(state, bizCur, pendingLandAction.x, pendingLandAction.y, pendingLandAction.cost);
+        buyLandTile(state, gridBizCur, pendingLandAction.x, pendingLandAction.y, pendingLandAction.cost);
       }
       pendingLandAction = null;
       saveGame(state);
@@ -3874,6 +3914,12 @@ function renderPlaying(): void {
   document.getElementById('btn-close-news')?.addEventListener('click', () => closeNewsAndCheckPending(false));
   document.getElementById('btn-close-news-pause')?.addEventListener('click', () => closeNewsAndCheckPending(false));
   document.getElementById('btn-close-news-resume')?.addEventListener('click', () => closeNewsAndCheckPending(true));
+  document.getElementById('btn-disable-news-now')?.addEventListener('click', () => {
+    disableNewsDigest = true;
+    localStorage.setItem('cap_no_news_digest', '1');
+    showTierToast('🔕 10개월 통합뉴스 자동 팝업을 껐어! 좌측 [⚙️ 설정]에서 언제든 다시 켤 수 있어.');
+    closeNewsAndCheckPending(false);
+  });
   document.getElementById('btn-close-report')?.addEventListener('click', () => {
     activeCompanyReport = null;
     if (pendingEconomyNews) {
@@ -4663,7 +4709,7 @@ function renderPlaying(): void {
     state.logs.unshift({
       month: state.month,
       text: biz.vipLockIn
-        ? `💎 [${ind.name}] VIP 충성고객 락인을 가동했습니다! (브랜드 상한 120 · 최소 점유율 32% 방어)`
+        ? `💎 [${ind.name}] VIP 충성고객 락인을 가동했습니다! (브랜드 상한 120 · 적정가 경쟁력 +15% · 월 8,000만 원)`
         : `💎 [${ind.name}] VIP 충성고객 락인을 해제했습니다.`,
       type: biz.vipLockIn ? 'good' : 'info',
     });
@@ -4713,11 +4759,12 @@ function renderPlaying(): void {
       const res = bankruptCompetitor(state, cid, data.balance);
       const compSeed = data.competitors.find((c) => c.id === cid);
       const compState = (state.competitors ?? []).find((c) => c.id === cid);
-      if (res.ok && compSeed?.bankruptImage) {
+      const takeoverImg = compState?.bankruptImage ?? compSeed?.bankruptImage;
+      if (res.ok && takeoverImg) {
         competitorTakeoverPopup = {
-          compName: compState?.name ?? compSeed.name,
+          compName: compState?.name ?? compSeed?.name ?? cid,
           kind: 'bankrupt',
-          image: compSeed.bankruptImage,
+          image: takeoverImg,
           msg: res.msg,
         };
       } else {
@@ -4739,11 +4786,15 @@ function renderPlaying(): void {
       const res = mergeCompetitor(state, cid, data.balance);
       const compSeed = data.competitors.find((c) => c.id === cid);
       const compState = (state.competitors ?? []).find((c) => c.id === cid);
-      if (res.ok && compSeed?.bankruptImage) {
+      const mergeImg =
+        compState?.bankruptImage ??
+        compSeed?.bankruptImage ??
+        (compState?.isStartup ? `/images/bankrupt/${compState.id}_bankrupt.jpg` : undefined);
+      if (res.ok && mergeImg) {
         competitorTakeoverPopup = {
-          compName: compState?.name ?? compSeed.name,
+          compName: compState?.name ?? compSeed?.name ?? cid,
           kind: 'merge',
-          image: compSeed.bankruptImage,
+          image: mergeImg,
           msg: res.msg,
         };
       } else {

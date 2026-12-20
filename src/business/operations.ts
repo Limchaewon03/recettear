@@ -283,15 +283,23 @@ export function calcCompetitiveness(
     return getCompetitorStakePct(state, c, balance) >= 20 ? mul * 1.08 : mul;
   }, 1.0);
   const myEval = calcProductScore(biz.quality, biz.brand, biz.sellingPrice, industry.baseMarketPrice);
-  const myScore = myEval.score * stakeSynergy;
+  const relPrice = biz.sellingPrice / Math.max(1000, industry.baseMarketPrice);
+  // VIP 충성고객 락인: 무조건 바닥 점유율 보장 삭제!
+  // 적정 프리미엄 가격대(≤1.25배)에서는 경쟁력 +15% 보너스, 폭리(>1.40배) 시 배신감 페널티(-25%)
+  const vipScoreMul = biz.vipLockIn
+    ? relPrice <= 1.25
+      ? 1.15
+      : relPrice > 1.4
+      ? 0.75
+      : 1.0
+    : 1.0;
+  const myScore = myEval.score * stakeSynergy * vipScoreMul;
   const activeComps = comps.filter((c) => !c.acquiredByPlayer && !c.bankrupt && !c.mergedByPlayer);
   const compScoreSum = activeComps.reduce(
     (sum, c) => sum + calcProductScore(c.quality, c.brand, c.price, industry.baseMarketPrice).score,
     0
   );
-  const rawShareRatio = myScore / Math.max(1, myScore + compScoreSum);
-  // VIP 충성고객 락인 활성화 시 최소 32% 점유율 바닥 보장
-  const shareRatio = biz.vipLockIn ? Math.min(1, Math.max(0.32, rawShareRatio)) : rawShareRatio;
+  const shareRatio = myScore / Math.max(1, myScore + compScoreSum);
 
   const avgQ = activeComps.length > 0 ? activeComps.reduce((s, c) => s + c.quality, 0) / activeComps.length : biz.quality;
   const avgB = activeComps.length > 0 ? activeComps.reduce((s, c) => s + c.brand, 0) / activeComps.length : biz.brand;
@@ -445,7 +453,7 @@ export function estimateBusinessMonth(
   const rdSpend = bearsShared && biz.rdLabs > 0 ? biz.rdBudgetMonthly : 0;
   const mktSpend = bearsShared && biz.stores > 0 ? biz.marketingBudgetMonthly : 0;
   const qcBrandMaint = calcQualityBrandMaint(biz);
-  const vipMaint = biz.vipLockIn ? 50_000_000 : 0;
+  const vipMaint = biz.vipLockIn ? 80_000_000 : 0;
   const estProfit = estRevenue - estCogs - (maintCost + payroll + rdSpend + mktSpend + qcBrandMaint + vipMaint);
 
   const activeComps = (state.competitors ?? []).filter((c) => c.industryId === industry.id && !c.acquiredByPlayer);
@@ -605,7 +613,7 @@ export function simulateBusinessMonth(
   const rdSpend = bearsShared && biz.rdLabs > 0 ? biz.rdBudgetMonthly : 0;
   const mktSpend = bearsShared && biz.stores > 0 ? biz.marketingBudgetMonthly : 0;
   const qcBrandMaint = calcQualityBrandMaint(biz);
-  const vipMaint = biz.vipLockIn ? 50_000_000 : 0;
+  const vipMaint = biz.vipLockIn ? 80_000_000 : 0;
   const opex = maintCost + payroll + rdSpend + mktSpend + storageCost + qcBrandMaint + vipMaint;
 
   // 현금 정산 (원자재는 항구에서 미리 결제했으므로 생산 시 현금이 나가지 않는다)

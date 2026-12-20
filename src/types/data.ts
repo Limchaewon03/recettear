@@ -170,6 +170,8 @@ export interface AntagonistData {
   name: string;
   title: string;
   portrait: string;
+  /** 연동된 경쟁사 ID (미출범 신생기업이거나 파산·합병·자회사 편입된 경쟁사는 방해꾼으로 등장하지 않음) */
+  competitorId?: string;
   dialogue: string;
   trigger: { minMonth: number; minCycle: number; baseProb: number };
   responses: AntagonistResponse[];

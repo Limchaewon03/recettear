@@ -154,6 +154,7 @@ export interface CompetitorState {
   marketShare: number;
   stockId: string;
   logo?: string;
+  bankruptImage?: string;
   tier?: 'large' | 'mid'; // 대기업 vs 중소기업 규모 구분
   totalShares?: number; // 종목별 총 발행주식수 (대기업 45~60만주, 중소기업 15~20만주)
   pressureCount?: number; // 경영 간섭 누적 횟수 (파산 유도 선행 조건)

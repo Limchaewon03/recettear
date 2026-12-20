@@ -288,15 +288,15 @@ export function simulateCompetitorsMonth(state: GameState, compAggroMul = 1.0, _
       }
     }
 
-    // 신생 도전자 기업 전용 보정: 빠른 품질/브랜드 복구력 + 벤처캐피탈(VC) 긴급 수혈로 파산 면역
+    // 신생 도전자 기업 전용 보정: 초고속 품질/브랜드 성장(+3.0 / +3.5) + 벤처캐피탈(VC) 긴급 수혈로 파산 면역
     if (comp.isStartup) {
-      if (comp.quality < 95) comp.quality = Math.min(95, Number((comp.quality + 1.5).toFixed(1)));
-      if (comp.brand < 95) comp.brand = Math.min(95, Number((comp.brand + 1.5).toFixed(1)));
-      if (comp.cash < 500_000_000) {
-        comp.cash += 2_000_000_000;
+      if (comp.quality < 99) comp.quality = Math.min(99, Number((comp.quality + 3.0).toFixed(1)));
+      if (comp.brand < 99) comp.brand = Math.min(99, Number((comp.brand + 3.5).toFixed(1)));
+      if (comp.cash < 2_000_000_000) {
+        comp.cash += 6_000_000_000;
         comp.bankrupt = false;
-        comp.lastAction = '💼 벤처캐피탈(VC) 긴급 투자 20억 원 유치! (파산 방어)';
-        addLog(state, `💼 [VC 긴급 투자!] 신생 스타트업 '${comp.name}'이(가) 20억 원을 수혈받아 파산 위기를 넘겼습니다!`, 'warn');
+        comp.lastAction = '💼 벤처캐피탈(VC) 긴급 투자 60억 원 유치! (파산 방어)';
+        addLog(state, `💼 [VC 긴급 투자!] 신생 스타트업 '${comp.name}'이(가) 60억 원을 수혈받아 파산 위기를 넘겼습니다!`, 'warn');
       }
     }
   }
@@ -402,7 +402,7 @@ interface StartupTemplate {
 export const STARTUP_COMPETITOR_POOL: StartupTemplate[] = [
   {
     id: 'comp_startup_1',
-    name: '기철아이언',
+    name: '이기 아이언',
     industryId: 'electronics',
     sector: '전자기기',
     personality: '공격적',
@@ -483,9 +483,9 @@ export function spawnStartupForIndustry(state: GameState, industryId: string): C
   const basePriceMap: Record<string, number> = { apparel: 65000, electronics: 280000, food: 32000 };
   const pBiz = state.businesses.find((b) => b.industryId === industryId);
   const refPrice = pBiz?.sellingPrice ?? basePriceMap[industryId] ?? 65000;
-  const startPrice = Math.max(5000, Math.round((refPrice * (tpl.personality === '공격적' ? 0.85 : 0.92)) / 1000) * 1000);
-  const startQual = Math.min(95, Math.max(68, Math.round((pBiz?.quality ?? 70) - (tpl.personality === '보수적' ? 2 : 5))));
-  const startBrand = 50;
+  const startPrice = Math.max(5000, Math.round((refPrice * (tpl.personality === '공격적' ? 0.82 : 0.88)) / 1000) * 1000);
+  const startQual = Math.min(96, Math.max(72, Math.round((pBiz?.quality ?? 74) - (tpl.personality === '보수적' ? 0 : 3))));
+  const startBrand = 55;
 
   const newComp: CompetitorState = {
     id: tpl.id,
@@ -495,12 +495,13 @@ export function spawnStartupForIndustry(state: GameState, industryId: string): C
     price: startPrice,
     quality: startQual,
     brand: startBrand,
-    cash: 12_000_000_000,
-    marketShare: 22,
+    cash: 30_000_000_000,
+    marketShare: 24,
     stockId: tpl.stockId,
     logo: tpl.logo,
-    tier: 'mid',
-    totalShares: 300_000,
+    bankruptImage: `/images/bankrupt/${tpl.id}_bankrupt.jpg`,
+    tier: 'large',
+    totalShares: 600_000,
     isStartup: true,
     lastAction: `🆕 ${tpl.tagline}`,
   };

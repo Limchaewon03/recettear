@@ -2,8 +2,9 @@
   {
     "id": "ant_leezy",
     "name": "이지",
-    "title": "경쟁사 사장 겸 테러리스트",
+    "title": "이지 테크 사장 겸 테러리스트",
     "portrait": "/images/characters/이지_프로필.png",
+    "competitorId": "comp_leezy",
     "dialogue": "크크큭! 네 공장이 꽤 잘 나가는 것 같군~ 오늘 밤 불꽃놀이(회사 폭탄 테러)를 선물해주지~이-지!",
     "trigger": { "minMonth": 12, "minCycle": 1, "baseProb": 0.05 },
     "responses": [
@@ -68,6 +69,7 @@
     "name": "프랑",
     "title": "아리아드네 패션 회장",
     "portrait": "/images/characters/프랑_프로필.png",
+    "competitorId": "comp_ariadne",
     "dialogue": "어머, 풋내기 주제에 의류 시장에 발을 들였네? 원단 공급처는 내가 다 사들였으니 어쩔 셈이니~",
     "trigger": { "minMonth": 14, "minCycle": 1, "baseProb": 0.05 },
     "responses": [
@@ -131,7 +133,8 @@
     "id": "ant_krabs",
     "name": "집게 사장",
     "title": "집게 홀딩스 회장",
-    "portrait": "/images/characters/집게사장_경쟁사",
+    "portrait": "/images/characters/집게사장_경쟁사프로필.png",
+    "competitorId": "comp_krabs",
     "dialogue": "아가아가아가! 내 구역에서 장사를 하겠다고? 유통 마진을 싹 다 올려놓았으니 버틸 수 있으면 버텨보라고!",
     "trigger": { "minMonth": 15, "minCycle": 1, "baseProb": 0.05 },
     "responses": [
@@ -163,7 +166,8 @@
     "id": "ant_mario",
     "name": "마리오우",
     "title": "마리오우 대표이사",
-    "portrait": "/images/characters/마리오_경쟁사",
+    "portrait": "/images/characters/마리오우_경쟁사.png",
+    "competitorId": "comp_igi",
     "dialogue": "호호, 네 회사 제품이 우리 핵심 설계와 꽤 닮았더군? 특허 사용료를 내든지 법정에서 보자고!",
     "trigger": { "minMonth": 16, "minCycle": 1, "baseProb": 0.05 },
     "responses": [
@@ -196,6 +200,7 @@
     "name": "유리 전자",
     "title": "유리 전자 전략본부",
     "portrait": "/images/characters/루세트_유리전자.png",
+    "competitorId": "comp_yuri",
     "dialogue": "당신 회사의 핵심 인력들이 꽤 탐나더군요. 연봉 2배 조건으로 스카우트 제안을 넣어두었습니다.",
     "trigger": { "minMonth": 18, "minCycle": 1, "baseProb": 0.04 },
     "responses": [
@@ -228,6 +233,7 @@
     "name": "프레시 푸드",
     "title": "프레시 푸드 마케팅팀",
     "portrait": "/images/characters/루세트_푸드.png",
+    "competitorId": "comp_fresh",
     "dialogue": "요즘 소비자들 사이에 귀사 제품 품질에 대한 의문이 돌고 있더군요~ 저희가 비교 광고 좀 내보냈습니다!",
     "trigger": { "minMonth": 15, "minCycle": 1, "baseProb": 0.04 },
     "responses": [
@@ -284,6 +290,204 @@
         "successEffect": { "reputation": 3 },
         "failText": "반발이 거세져 일시적 불매운동이 벌어졌습니다. (-4억 원, 평판 -6)",
         "failEffect": { "corpCash": -400000000, "reputation": -6, "stress": 12 }
+      }
+    ]
+  },
+  {
+    "id": "ant_startup_1",
+    "name": "이기 아이언",
+    "title": "신생 전자기기 도전자 · 대표",
+    "portrait": "/images/characters/기철아이언_경쟁사1.png",
+    "competitorId": "comp_startup_1",
+    "dialogue": "야! 기존 대기업들 싹 다 밀어내고 이제 전자기기 시장은 내 거다! 네 부품 납품선도 내가 웃돈 주고 싹 가로챘어!",
+    "trigger": { "minMonth": 12, "minCycle": 1, "baseProb": 0.05 },
+    "responses": [
+      {
+        "id": "supply_counter",
+        "label": "해외 대체 부품망 긴급 계약 (-4억 원)",
+        "cost": 400000000,
+        "baseSuccessProb": 0.76,
+        "repWeight": 0.002,
+        "successText": "신속한 대체 조달로 이기 아이언의 공급망 봉쇄를 무력화했습니다! (+평판 7)",
+        "successEffect": { "reputation": 7, "mood": 5 },
+        "failText": "부품 수급 지연으로 생산 손실이 발생했습니다. (-5.5억 원)",
+        "failEffect": { "corpCash": -550000000, "stress": 13 }
+      },
+      {
+        "id": "price_fight",
+        "label": "맞불 초저가 프로모션 (-2억 원)",
+        "cost": 200000000,
+        "baseSuccessProb": 0.56,
+        "repWeight": 0.002,
+        "successText": "소비자 지지를 지켜내며 신생 기업의 기세를 꺾었습니다! (+평판 5)",
+        "successEffect": { "reputation": 5 },
+        "failText": "출혈 경쟁에 휘말려 마진이 크게 깎였습니다. (-5억 원)",
+        "failEffect": { "corpCash": -500000000, "stress": 14 }
+      }
+    ]
+  },
+  {
+    "id": "ant_startup_3",
+    "name": "퀀텀 랩스",
+    "title": "신생 AI·전자 연구소 · 소장",
+    "portrait": "/images/characters/퀀텀 랩스_경쟁사3.png",
+    "competitorId": "comp_startup_3",
+    "dialogue": "구시대적 설계로 시장을 독점하시다니 유감이군요. 귀사 주력 기기에 대한 특허 침해 가처분 신청을 접수했습니다.",
+    "trigger": { "minMonth": 12, "minCycle": 1, "baseProb": 0.05 },
+    "responses": [
+      {
+        "id": "quantum_lawsuit",
+        "label": "최고급 특허 로펌 맞소송 (-4.5억 원)",
+        "cost": 450000000,
+        "baseSuccessProb": 0.74,
+        "repWeight": 0.002,
+        "successText": "선행 기술 입증으로 가처분을 기각시키고 기술력을 과시했습니다! (+평판 9)",
+        "successEffect": { "reputation": 9, "mood": 6 },
+        "failText": "임시 판매 제한 처분으로 손실이 발생했습니다. (-6.5억 원)",
+        "failEffect": { "corpCash": -650000000, "stress": 15 }
+      },
+      {
+        "id": "cross_license",
+        "label": "상호 크로스 라이선스 협상 (-3.5억 원)",
+        "cost": 350000000,
+        "baseSuccessProb": 1.0,
+        "repWeight": 0,
+        "successText": "적정 합의금으로 분쟁을 종결하고 생산 차질을 막았습니다.",
+        "successEffect": { "stress": 6 },
+        "failText": "",
+        "failEffect": {}
+      }
+    ]
+  },
+  {
+    "id": "ant_startup_2",
+    "name": "뽀롱뽀롱식품",
+    "title": "신생 식품 도전자 · 본부장",
+    "portrait": "/images/characters/뽀롱뽀롱식품_경쟁사2.png",
+    "competitorId": "comp_startup_2",
+    "dialogue": "노는 게 제일 좋지만 장사는 전쟁이야! 전국 대형마트 골든존 진열대는 우리가 통째로 계약해 버렸지롱~",
+    "trigger": { "minMonth": 12, "minCycle": 1, "baseProb": 0.05 },
+    "responses": [
+      {
+        "id": "shelf_bid",
+        "label": "유통 채널 리베이트 맞대응 (-3.5억 원)",
+        "cost": 350000000,
+        "baseSuccessProb": 0.78,
+        "repWeight": 0.002,
+        "successText": "핵심 매대 자리를 지켜내고 온라인 판로까지 넓혔습니다! (+평판 6)",
+        "successEffect": { "reputation": 6, "mood": 5 },
+        "failText": "매대 확보에 실패해 단기 매출이 타격을 입었습니다. (-4.5억 원)",
+        "failEffect": { "corpCash": -450000000, "stress": 12 }
+      },
+      {
+        "id": "direct_delivery",
+        "label": "자사몰 직배송 캠페인 (-1.8억 원)",
+        "cost": 180000000,
+        "baseSuccessProb": 0.58,
+        "repWeight": 0.003,
+        "successText": "단골 고객들이 자사몰로 대거 유입되며 위기를 기회로 바꿨습니다! (+평판 7)",
+        "successEffect": { "reputation": 7 },
+        "failText": "물류비만 늘어나고 매출 방어에 실패했습니다. (-4억 원)",
+        "failEffect": { "corpCash": -400000000, "stress": 12 }
+      }
+    ]
+  },
+  {
+    "id": "ant_startup_4",
+    "name": "명탐정키친",
+    "title": "신생 미식 브랜드 · 대표",
+    "portrait": "/images/characters/명탐정키친_경쟁사4.png",
+    "competitorId": "comp_startup_4",
+    "dialogue": "진실은 언제나 하나! 귀사 제품의 원가와 성분표를 정밀 분석해서 소비자 단체에 공개 리포트를 넘겼습니다.",
+    "trigger": { "minMonth": 12, "minCycle": 1, "baseProb": 0.05 },
+    "responses": [
+      {
+        "id": "open_factory",
+        "label": "공장·성분 투명 공개 라이브 (-3억 원)",
+        "cost": 300000000,
+        "baseSuccessProb": 0.77,
+        "repWeight": 0.003,
+        "successText": "압도적인 위생과 품질을 직접 증명해 오히려 팬덤이 늘었습니다! (+평판 10)",
+        "successEffect": { "reputation": 10, "mood": 7 },
+        "failText": "일부 공정 트집이 잡혀 이미지가 흔들렸습니다. (-4.5억 원, 평판 -6)",
+        "failEffect": { "corpCash": -450000000, "reputation": -6, "stress": 13 }
+      },
+      {
+        "id": "legal_warning",
+        "label": "허위사실 유포 내용증명 발송 (-1.5억 원)",
+        "cost": 150000000,
+        "baseSuccessProb": 0.55,
+        "repWeight": 0.002,
+        "successText": "강경 대응으로 추가 폭로전을 조기에 차단했습니다.",
+        "successEffect": { "reputation": 4 },
+        "failText": "역풍이 불어 불매 여론이 커졌습니다. (-5억 원, 평판 -8)",
+        "failEffect": { "corpCash": -500000000, "reputation": -8, "stress": 14 }
+      }
+    ]
+  },
+  {
+    "id": "ant_startup_5",
+    "name": "린쟈오의푸",
+    "title": "신생 하이엔드 패션하우스 · 디렉터",
+    "portrait": "/images/characters/린쟈오의푸_경쟁사5.png",
+    "competitorId": "comp_startup_5",
+    "dialogue": "어머, 귀사 패션쇼 메인 모델과 톱 인플루언서들이 전부 저희 전속으로 넘어왔네요? 시즌 론칭 어쩌실 건가요~",
+    "trigger": { "minMonth": 12, "minCycle": 1, "baseProb": 0.05 },
+    "responses": [
+      {
+        "id": "global_model",
+        "label": "글로벌 톱스타 긴급 섭외 (-4억 원)",
+        "cost": 400000000,
+        "baseSuccessProb": 0.80,
+        "repWeight": 0.002,
+        "successText": "화제성을 완전히 뒤집으며 시즌 대박을 이끌었습니다! (+평판 9, 기분 +6)",
+        "successEffect": { "reputation": 9, "mood": 6 },
+        "failText": "섭외가 꼬여 마케팅 비용만 날렸습니다. (-5억 원)",
+        "failEffect": { "corpCash": -500000000, "stress": 13 }
+      },
+      {
+        "id": "rookie_campaign",
+        "label": "신예 모델·바이럴로 정면 돌파 (-1.8억 원)",
+        "cost": 180000000,
+        "baseSuccessProb": 0.58,
+        "repWeight": 0.002,
+        "successText": "신선한 콘셉트가 SNS에서 폭발적 반응을 얻었습니다! (+평판 6)",
+        "successEffect": { "reputation": 6 },
+        "failText": "화제성에서 밀려 시즌 재고가 쌓였습니다. (-4.5억 원)",
+        "failEffect": { "corpCash": -450000000, "stress": 12 }
+      }
+    ]
+  },
+  {
+    "id": "ant_startup_6",
+    "name": "알몸의미학",
+    "title": "신생 파격 패션 브랜드 · 괴짜 대표",
+    "portrait": "/images/characters/알몸의미학_경쟁사6.png",
+    "competitorId": "comp_startup_6",
+    "dialogue": "거품 낀 옷값은 이제 끝! 귀사 매장 바로 앞에서 반값 게릴라 팝업스토어 열고 비교 시연 들어갑니다~!",
+    "trigger": { "minMonth": 12, "minCycle": 1, "baseProb": 0.05 },
+    "responses": [
+      {
+        "id": "vip_event",
+        "label": "매장 앞 프리미엄 체험존 맞불 (-3.5억 원)",
+        "cost": 350000000,
+        "baseSuccessProb": 0.77,
+        "repWeight": 0.002,
+        "successText": "압도적인 원단·마감 차이로 구경꾼들을 전부 우리 고객으로 흡수했습니다! (+평판 8)",
+        "successEffect": { "reputation": 8, "mood": 6 },
+        "failText": "게릴라 노이즈 마케팅에 손님을 대거 빼앗겼습니다. (-4.5억 원)",
+        "failEffect": { "corpCash": -450000000, "stress": 13 }
+      },
+      {
+        "id": "district_report",
+        "label": "지자체 불법 점거 신고 (-1억 원)",
+        "cost": 100000000,
+        "baseSuccessProb": 0.54,
+        "repWeight": 0.002,
+        "successText": "팝업스토어가 즉시 철거되며 소동이 마무리되었습니다.",
+        "successEffect": { "reputation": 3 },
+        "failText": "적법 허가를 받아둔 상태라 오히려 대기업 갑질 논란이 일었습니다. (-4억 원, 평판 -7)",
+        "failEffect": { "corpCash": -400000000, "reputation": -7, "stress": 13 }
       }
     ]
   }

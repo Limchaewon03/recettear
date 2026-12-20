@@ -1759,7 +1759,7 @@ function renderTabContent(): string {
           <h3 style="margin:0;">📊 3업종 통합 현황 (패션·전자·식품 한눈에 보기)</h3>
           <span style="font-size:11px;color:var(--muted);">카드를 클릭하면 해당 업종 상세 조작·부지 필터로 전환됩니다</span>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px;">
+        <div class="tri-ind-grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px;">
           ${data.industries
             .map((indItem) => {
               const meta = indMeta[indItem.id] ?? { emoji: '🏭', color: '#3182F6', bg: 'rgba(49,130,246,0.08)' };
@@ -1939,7 +1939,7 @@ function renderTabContent(): string {
             <canvas class="biz-sparkline" data-ind="${cInd.id}" width="120" height="32" style="background:var(--soft-bg);border-radius:6px;"></canvas>
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;">
+        <div class="biz-kpi-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;">
           <div class="stat-pill"><div class="stat-label">전월 생산 / 판매</div><div class="stat-value">${cBiz.lastMonthProduced.toLocaleString()} / ${cBiz.lastMonthSold.toLocaleString()}개</div></div>
           <div class="stat-pill"><div class="stat-label">완제품 재고</div><div class="stat-value">${cBiz.productStock.toLocaleString()}개 ${cBiz.productStock > Math.max(500, cBiz.lastMonthSold * 2) ? '<span style="color:var(--danger);font-size:11px;">⚠️ 보관비 과다</span>' : ''}</div></div>
           <div class="stat-pill"><div class="stat-label">품질 / 브랜드</div><div class="stat-value">${cBiz.quality} / ${cBiz.brand}</div></div>
@@ -2165,7 +2165,7 @@ function renderTabContent(): string {
       </div>
     </div>
 
-    <div style="display:grid;grid-template-columns:380px 1fr;gap:16px;">
+    <div class="stock-split-grid" style="display:grid;grid-template-columns:380px 1fr;gap:16px;">
       <div>
         <div class="card" style="padding:16px;">
           <h3 style="margin-bottom:10px;">💼 내 보유 종목</h3>
@@ -2200,7 +2200,7 @@ function renderTabContent(): string {
             <button class="stk-flt ${stockFilter === 'down' ? 'active' : ''}" data-flt="down">하락</button>
             <button class="stk-flt ${stockFilter === 'mine' ? 'active' : ''}" data-flt="mine">내 회사</button>
           </div>
-          <div style="display:grid;grid-template-columns:28px 1fr 82px 62px 68px;gap:6px;padding:4px 8px;font-size:11px;color:var(--muted);border-bottom:1px solid var(--panel-border);align-items:center;">
+          <div class="stock-list-hdr" style="display:grid;grid-template-columns:28px 1fr 82px 62px 68px;gap:6px;padding:4px 8px;font-size:11px;color:var(--muted);border-bottom:1px solid var(--panel-border);align-items:center;">
             <span>#</span><span>종목명</span>
             <button class="stk-sort" data-sort="price" style="background:none;border:none;padding:0;font-size:11px;color:${stockSortKey === 'price' ? 'var(--accent)' : 'var(--muted)'};font-weight:${stockSortKey === 'price' ? '800' : '600'};text-align:right;cursor:pointer;">현재가${stockSortKey === 'price' ? (stockSortDir === 'desc' ? ' ▼' : ' ▲') : ''}</button>
             <button class="stk-sort" data-sort="change" style="background:none;border:none;padding:0;font-size:11px;color:${stockSortKey === 'change' ? 'var(--accent)' : 'var(--muted)'};font-weight:${stockSortKey === 'change' ? '800' : '600'};text-align:right;cursor:pointer;">등락${stockSortKey === 'change' ? (stockSortDir === 'desc' ? ' ▼' : ' ▲') : ''}</button>
@@ -5483,9 +5483,9 @@ function renderTitleScreen(): void {
   const saved = loadGame();
   app.innerHTML = `
     <div class="vn-overlay" style="justify-content:center;align-items:center;background:radial-gradient(circle at top, #f8fafc 0%, #e2e8f0 100%);padding:16px;">
-      <div style="position:relative;width:min(1080px, 96vw);aspect-ratio:16/9;max-height:90vh;border-radius:22px;overflow:hidden;box-shadow:0 28px 70px rgba(15,23,42,0.28);border:2px solid rgba(15,23,42,0.1);background:#fff url('/images/backgrounds/title_bg.jpg') center/cover no-repeat;">
+      <div class="title-hero-frame" style="position:relative;width:min(1080px, 96vw);aspect-ratio:16/9;max-height:90vh;border-radius:22px;overflow:hidden;box-shadow:0 28px 70px rgba(15,23,42,0.28);border:2px solid rgba(15,23,42,0.1);background:#fff url('/images/backgrounds/title_bg.jpg') center/cover no-repeat;">
         <!-- 포스터 바로 아래 중앙 빈 공간: 루세티아 스타일 브론즈-골드 명판 버튼 -->
-        <div style="position:absolute;left:50%;top:61.5%;transform:translateX(-50%);width:min(380px, 38%);display:flex;flex-direction:column;gap:12px;">
+        <div class="title-btn-dock" style="position:absolute;left:50%;top:61.5%;transform:translateX(-50%);width:min(380px, 38%);display:flex;flex-direction:column;gap:12px;">
           <button id="btn-title-new" class="title-plaque-btn">
             <span class="title-plaque-text" style="font-size:20px;">새 게임 시작</span>
           </button>

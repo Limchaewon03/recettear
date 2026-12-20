@@ -285,10 +285,10 @@ export function calcCompetitiveness(
   const myEval = calcProductScore(biz.quality, biz.brand, biz.sellingPrice, industry.baseMarketPrice);
   const relPrice = biz.sellingPrice / Math.max(1000, industry.baseMarketPrice);
   // VIP 충성고객 락인: 무조건 바닥 점유율 보장 삭제!
-  // 적정 프리미엄 가격대(≤1.25배)에서는 경쟁력 +15% 보너스, 폭리(>1.40배) 시 배신감 페널티(-25%)
+  // 적정 프리미엄 가격대(≤1.25배)에서는 경쟁력 +22% 보너스, 폭리(>1.40배) 시 배신감 페널티(-25%)
   const vipScoreMul = biz.vipLockIn
     ? relPrice <= 1.25
-      ? 1.15
+      ? 1.22
       : relPrice > 1.4
       ? 0.75
       : 1.0

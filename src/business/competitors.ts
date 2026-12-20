@@ -288,10 +288,10 @@ export function simulateCompetitorsMonth(state: GameState, compAggroMul = 1.0, _
       }
     }
 
-    // 신생 도전자 기업 전용 보정: 초고속 품질/브랜드 성장(+3.0 / +3.5) + 벤처캐피탈(VC) 긴급 수혈로 파산 면역
+    // 신생 도전자 기업 전용 보정: 고속 품질/브랜드 성장(+2.0 / +2.2, 상한 94) + 벤처캐피탈(VC) 긴급 수혈로 파산 면역
     if (comp.isStartup) {
-      if (comp.quality < 99) comp.quality = Math.min(99, Number((comp.quality + 3.0).toFixed(1)));
-      if (comp.brand < 99) comp.brand = Math.min(99, Number((comp.brand + 3.5).toFixed(1)));
+      if (comp.quality < 94) comp.quality = Math.min(94, Number((comp.quality + 2.0).toFixed(1)));
+      if (comp.brand < 94) comp.brand = Math.min(94, Number((comp.brand + 2.2).toFixed(1)));
       if (comp.cash < 2_000_000_000) {
         comp.cash += 6_000_000_000;
         comp.bankrupt = false;

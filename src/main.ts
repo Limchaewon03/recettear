@@ -1476,7 +1476,7 @@ function renderTabContent(): string {
                         💎 VIP 충성고객 락인 (${ind.name}) ${biz.vipLockIn ? '<span style="font-size:11px;padding:2px 8px;border-radius:999px;background:#7C3AED;color:#fff;margin-left:6px;">가동 중</span>' : ''}
                       </div>
                       <div style="font-size:12px;color:var(--muted);margin-top:3px;">
-                        브랜드 70 이상 해금 · 유지비 월 8,000만 원 · <b>브랜드 상한 100→120</b> · 하락 50% 완화 · <b>적정가(≤1.25배) 경쟁력 +15%</b> (폭리 &gt;1.4배 시 이탈 페널티)
+                        브랜드 70 이상 해금 · 유지비 월 8,000만 원 · <b>브랜드 상한 100→120</b> · 하락 50% 완화 · <b>적정가(≤1.25배) 경쟁력 +22%</b> (폭리 &gt;1.4배 시 이탈 페널티)
                       </div>
                     </div>
                     <button id="btn-toggle-vip-lockin" class="${biz.vipLockIn ? 'warn' : 'primary'}" ${!biz.vipLockIn && biz.brand < 70 ? 'disabled' : ''} style="padding:9px 16px;font-weight:800;">
@@ -4709,7 +4709,7 @@ function renderPlaying(): void {
     state.logs.unshift({
       month: state.month,
       text: biz.vipLockIn
-        ? `💎 [${ind.name}] VIP 충성고객 락인을 가동했습니다! (브랜드 상한 120 · 적정가 경쟁력 +15% · 월 8,000만 원)`
+        ? `💎 [${ind.name}] VIP 충성고객 락인을 가동했습니다! (브랜드 상한 120 · 적정가 경쟁력 +22% · 월 8,000만 원)`
         : `💎 [${ind.name}] VIP 충성고객 락인을 해제했습니다.`,
       type: biz.vipLockIn ? 'good' : 'info',
     });

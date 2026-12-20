@@ -44,7 +44,7 @@ export function simulateStockMarketMonth(state: GameState, volMul = 1.0, balance
         (acc, b) => acc + (b.lastMonthRevenue - b.lastMonthCogs - b.lastMonthOpex),
         0
       );
-      const totalShares = balance?.ipoTotalShares ?? 1_000_000;
+      const totalShares = state.ipo.totalShares ?? balance?.ipoTotalShares ?? 1_000_000;
       const perVal = Math.max(0, bizProfit * 12) * (balance?.ipoIndustryPER ?? 12);
       const fairValuation = Math.max(balance?.ipoMinValuation ?? 5_000_000_000, perVal + Math.max(0, state.corpCash * 0.5));
       const fairPrice = Math.max(1000, Math.round(fairValuation / totalShares));
@@ -81,7 +81,7 @@ export function simulateStockMarketMonth(state: GameState, volMul = 1.0, balance
           Math.round(
             (linkedComp.quality * 0.55 + linkedComp.brand * 0.45) * 600 +
               linkedComp.marketShare * 750 +
-              (Math.max(0, linkedComp.cash) / 1_000_000_000) * 1400
+              (Math.max(0, linkedComp.cash) / 1_000_000_000) * 350
           )
         );
         const fairPull = Math.max(-0.10, Math.min(0.10, ((fairPrice - stock.price) / Math.max(1000, stock.price)) * 0.16));

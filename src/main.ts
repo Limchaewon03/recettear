@@ -58,6 +58,7 @@ import {
   BIG_CORP_MA_COST,
   createInitialCompetitors,
   getCompetitorStakePct,
+  getCompetitorTotalShares,
   mergeCompetitor,
   pressureCompetitor,
 } from './business/competitors';
@@ -1530,7 +1531,15 @@ function renderTabContent(): string {
                   <div style="font-size:12px;line-height:1.5;">
                     <div style="font-size:14px;font-weight:800;">
                       ${c.mergedByPlayer ? '🏆' : c.bankrupt ? '🔥' : c.acquiredByPlayer ? '👑' : pIcon} ${c.name} <span style="font-size:11px;color:var(--muted);">(${indName})</span>
-                      ${c.isStartup && !c.mergedByPlayer ? '<span style="margin-left:4px;font-size:10px;padding:2px 6px;border-radius:999px;background:#0ea5e9;color:#fff;">🆕 신생 도전자</span>' : ''}
+                      ${
+                        c.isStartup
+                          ? !c.mergedByPlayer
+                            ? '<span style="margin-left:4px;font-size:10px;padding:2px 6px;border-radius:999px;background:#0ea5e9;color:#fff;">🆕 신생 도전자</span>'
+                            : ''
+                          : c.tier === 'large'
+                          ? '<span style="margin-left:4px;font-size:10px;padding:2px 6px;border-radius:999px;background:#1e3a8a;color:#fff;">🏢 대기업</span>'
+                          : '<span style="margin-left:4px;font-size:10px;padding:2px 6px;border-radius:999px;background:#0f766e;color:#fff;">🏪 중소기업</span>'
+                      }
                       ${statusBadge}
                     </div>
                     <div>보유 현금: <b>${formatKRW(c.cash)}</b> · 가격: <b>${formatUnitKRW(c.price)}</b> ${arrow(pDiff, true)}</div>
@@ -1557,8 +1566,8 @@ function renderTabContent(): string {
                                 : ''
                             }
                             ${
-                              c.bankrupt || stakePct >= 75
-                                ? `<button class="btn-comp-merge primary" data-cid="${c.id}" style="font-size:11px;padding:3px 8px;background:#7C3AED;border-color:#7C3AED;" title="지분 75%+ 또는 파산 상태: 시장 완전 퇴출 · 점유율 독점 흡수 · 품질/브랜드 +8">🏆 완전 흡수합병</button>`
+                              c.bankrupt || stakePct >= 85
+                                ? `<button class="btn-comp-merge primary" data-cid="${c.id}" style="font-size:11px;padding:3px 8px;background:#7C3AED;border-color:#7C3AED;" title="100% 보유 시 지분 희석 없이 현금 100% 흡수! 85~99% 보유 시 합병비율(경쟁사주가÷내주가)에 따라 신주 발행 및 우호지분 희석">🏆 완전 흡수합병</button>`
                                 : ''
                             }
                           `
@@ -1667,7 +1676,8 @@ function renderTabContent(): string {
                     infoUnlocked
                       ? `<div>
                           <div>평균 품질 <b>${avgQual}</b> · 브랜드 <b>${avgBrand}</b></div>
-                          <div style="font-size:11px;margin-top:2px;">월 시장 규모 <b>${formatKRW(ind.baseMonthlyDemand * avgPrice)}</b> · 개당 마진 <b>+${formatUnitKRW(Math.max(0, avgPrice - getMaterialPrice(state, ind)))}</b></div>
+                          <div style="font-size:11px;margin-top:2px;">월 시장 규모 <b>${formatKRW(ind.baseMonthlyDemand * avgPrice)}</b></div>
+                          <div style="font-size:11px;margin-top:1px;">개당 마진 <b>+${formatUnitKRW(Math.max(0, avgPrice - getMaterialPrice(state, ind)))}</b></div>
                           <div style="font-size:11px;color:var(--muted);margin-top:2px;">${hasStake ? '지분 5%+ 보유 공개' : `${state.month - (surveyMonth ?? 0)}개월 전 조사`} ${avgQual < 60 ? '· <b style="color:var(--accent);">💡 빈틈 기회</b>' : ''}</div>
                         </div>`
                       : `<div title="시장조사(3,000만 원)를 진행하거나 해당 업종 경쟁사 지분을 5% 이상 보유하면 상세 품질·브랜드 정보가 공개됩니다." style="color:var(--muted);cursor:help;">
@@ -2264,18 +2274,30 @@ function renderTabContent(): string {
 
         ${
           selStock
-            ? `<div class="stat-pill" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            ? (() => {
+                const linkedCompS = (state.competitors ?? []).find((c) => c.stockId === selStock.id);
+                const maxSharesS =
+                  selStock.id === state.ipo.stockId
+                    ? data.balance.ipoTotalShares ?? 1_000_000
+                    : linkedCompS
+                    ? getCompetitorTotalShares(linkedCompS, data.balance)
+                    : 2_000_000;
+                const curHeldS = selHolding?.shares ?? 0;
+                const remSharesS = Math.max(0, maxSharesS - curHeldS);
+                return `<div class="stat-pill" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
                 <div style="font-size:12px;">
-                  보유: <b>${(selHolding?.shares ?? 0).toLocaleString()}주</b> ·
-                  수량 <input id="inp-trade-qty" type="number" min="1" value="${tradeQty}" style="width:76px;padding:4px 6px;border-radius:6px;border:1px solid var(--panel-border);background:var(--panel);color:var(--text);" /> 주
-                  <div style="color:var(--muted);margin-top:2px;">예상 금액(수수료 포함): ${formatKRW(estBuyCost)}</div>
+                  보유: <b>${curHeldS.toLocaleString()}주</b> / 발행한도 <b>${maxSharesS.toLocaleString()}주</b> ·
+                  수량 <input id="inp-trade-qty" type="number" min="1" max="${maxSharesS}" value="${tradeQty}" style="width:92px;padding:4px 6px;border-radius:6px;border:1px solid var(--panel-border);background:var(--panel);color:var(--text);" /> 주
+                  <button id="btn-qty-max" type="button" style="font-size:11px;padding:3px 7px;margin-left:2px;">최대</button>
+                  <div style="color:var(--muted);margin-top:2px;">예상 금액(수수료 포함): ${formatKRW(estBuyCost)} · 추가 매수 가능 <b>${remSharesS.toLocaleString()}주</b></div>
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
                   <button id="btn-buy-qty" class="primary">매수하기</button>
                   <button id="btn-sell-qty" class="danger">매도하기</button>
                   <button id="btn-sell-all">전량 매도</button>
                 </div>
-              </div>`
+              </div>`;
+              })()
             : ''
         }
       </div>
@@ -2633,7 +2655,7 @@ function renderStartComicModal(): string {
     <div id="start-comic-overlay" style="position:fixed;inset:0;background:rgba(9,13,20,0.88);display:flex;align-items:center;justify-content:center;z-index:260;padding:20px;">
       <div class="vn-box" style="max-width:560px;width:100%;text-align:center;border:2px solid var(--accent);padding:16px 18px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <span style="font-size:12px;font-weight:800;color:var(--accent);">📣 진짜 게임 시작! (${idx + 1} / ${total})</span>
+          <span style="font-size:12px;font-weight:800;color:var(--accent);">(${idx + 1} / ${total})</span>
           <button id="btn-comic-skip" style="font-size:11px;padding:4px 10px;">건너뛰기 ⏭</button>
         </div>
         <div id="comic-img-click" style="cursor:pointer;background:#fff;border-radius:12px;padding:8px;margin-bottom:12px;display:flex;align-items:center;justify-content:center;max-height:68vh;overflow:hidden;">
@@ -4049,12 +4071,18 @@ function renderPlaying(): void {
 
   document.getElementById('btn-rd-launch')?.addEventListener('click', () => {
     const ind = data.industries.find((i) => i.id === selectedIndustryId) ?? data.industries[0];
-    const biz = state.businesses.find((b) => b.industryId === ind.id);
-    if (!biz) return;
+    let biz = state.businesses.find((b) => b.industryId === ind.id);
+    if (!biz) {
+      biz = createBusinessUnit(ind);
+      biz.secondary = state.businesses.length > 0;
+      state.businesses.push(biz);
+    }
     const pBal = data.balance.planning ?? { rdCost: 400_000_000, rdSuccessProb: 0.5, rdQualityGain: 6, brandAdCost: 300_000_000, brandAdGain: 5 };
     const actualRdCost = calcDynamicRdCost(pBal.rdCost, biz.quality);
     if (state.corpCash < actualRdCost) {
-      state.logs.unshift({ month: state.month, text: `⚠️ 법인 자금이 부족해 R&D 연구를 시작할 수 없습니다. (필요: ${formatKRW(actualRdCost)})`, type: 'warn' });
+      const msg = `⚠️ 법인 자금이 부족해 R&D 연구를 시작할 수 없습니다. (필요: ${formatKRW(actualRdCost)})`;
+      state.logs.unshift({ month: state.month, text: msg, type: 'warn' });
+      showTierToast(msg);
       render();
       return;
     }
@@ -4086,12 +4114,18 @@ function renderPlaying(): void {
 
   document.getElementById('btn-brand-ad')?.addEventListener('click', () => {
     const ind = data.industries.find((i) => i.id === selectedIndustryId) ?? data.industries[0];
-    const biz = state.businesses.find((b) => b.industryId === ind.id);
-    if (!biz) return;
+    let biz = state.businesses.find((b) => b.industryId === ind.id);
+    if (!biz) {
+      biz = createBusinessUnit(ind);
+      biz.secondary = state.businesses.length > 0;
+      state.businesses.push(biz);
+    }
     const pBal = data.balance.planning ?? { rdCost: 400_000_000, rdSuccessProb: 0.5, rdQualityGain: 6, brandAdCost: 300_000_000, brandAdGain: 5 };
     const actualBrandCost = calcDynamicBrandAdCost(pBal.brandAdCost, biz.brand);
     if (state.corpCash < actualBrandCost) {
-      state.logs.unshift({ month: state.month, text: `⚠️ 법인 자금이 부족해 브랜드 광고를 집행할 수 없습니다. (필요: ${formatKRW(actualBrandCost)})`, type: 'warn' });
+      const msg = `⚠️ 법인 자금이 부족해 브랜드 광고를 집행할 수 없습니다. (필요: ${formatKRW(actualBrandCost)})`;
+      state.logs.unshift({ month: state.month, text: msg, type: 'warn' });
+      showTierToast(msg);
       render();
       return;
     }
@@ -4259,9 +4293,9 @@ function renderPlaying(): void {
               const targetRec = gridIndustryFilter !== 'all' ? gridIndustryFilter : selectedIndustryId;
               if (placedF && targetRec) {
                 placedF.recipeId = targetRec;
-                syncRecipeBusinesses(state, data.industries);
               }
             }
+            syncRecipeBusinesses(state, data.industries);
             lastPlacedUndo = { indId: gridBiz.industryId, buildingId: res.msg, month: state.month, cost: def.cost };
             selectedGridBuildingId = res.msg;
             advanceTutorialIf('grid_placed');
@@ -4359,6 +4393,7 @@ function renderPlaying(): void {
       const def = selB ? data.buildings.find((d) => d.type === selB.type) : null;
       if (selB && def) {
         upgradeBuildingOnGrid(state, gridBiz, def, selB.id);
+        syncRecipeBusinesses(state, data.industries);
         saveGame(state);
         render();
       }
@@ -4748,15 +4783,41 @@ function renderPlaying(): void {
     tradeQty = Math.max(1, Number((e.target as HTMLInputElement).value) || 1);
     render();
   });
+  document.getElementById('btn-qty-max')?.addEventListener('click', () => {
+    const st = state.stocks.find((s) => s.id === selectedStockId);
+    if (!st) return;
+    const linkedCompS = (state.competitors ?? []).find((c) => c.stockId === st.id);
+    const maxSharesS =
+      st.id === state.ipo.stockId
+        ? data.balance.ipoTotalShares ?? 1_000_000
+        : linkedCompS
+        ? getCompetitorTotalShares(linkedCompS, data.balance)
+        : 2_000_000;
+    const curHeldS = state.holdings.find((h) => h.stockId === st.id)?.shares ?? 0;
+    const remSharesS = Math.max(0, maxSharesS - curHeldS);
+    const commMul = state.hiredNpcs?.includes('npc_stock_broker') ? 0.5 : 1.0;
+    const unitCost = st.price * (1 + data.balance.stockCommissionRate * commMul);
+    const affordable = Math.floor(Math.max(0, state.corpCash) / Math.max(1, unitCost));
+    tradeQty = Math.max(1, Math.min(remSharesS, affordable));
+    render();
+  });
   document.getElementById('btn-buy-qty')?.addEventListener('click', () => {
     const res = buyStock(state, selectedStockId, tradeQty, data.balance);
-    if (res.ok) advanceTutorialIf('stock_bought');
+    if (res.ok) {
+      advanceTutorialIf('stock_bought');
+    } else {
+      showTierToast(`⚠️ ${res.msg}`);
+    }
     saveGame(state);
     render();
   });
   document.getElementById('btn-sell-qty')?.addEventListener('click', () => {
     const res = sellStock(state, selectedStockId, tradeQty, data.balance);
-    if (res.ok) advanceTutorialIf('stock_sold');
+    if (res.ok) {
+      advanceTutorialIf('stock_sold');
+    } else {
+      showTierToast(`⚠️ ${res.msg}`);
+    }
     saveGame(state);
     render();
   });
@@ -4797,6 +4858,13 @@ function renderPlaying(): void {
           return;
         }
         exploitEffectBanner = { msg: res.msg, caught: !!res.caught, isLegal: exp.category === 'legal' };
+        if (res.caught) {
+          showTierToast(`🚨 [적발 실패!] ${res.msg}`);
+        } else if (exp.category === 'legal') {
+          showTierToast(`✅ [안전 전략 완료] ${res.msg}`);
+        } else {
+          showTierToast(`✅ [실행 성공!] ${res.msg}`);
+        }
         saveGame(state);
         render();
       }
@@ -5532,6 +5600,8 @@ function syncStockMetadata(s: GameState): void {
     if (cSeed) {
       c.name = cSeed.name;
       if (cSeed.logo) c.logo = cSeed.logo;
+      if (cSeed.tier) c.tier = cSeed.tier;
+      if (cSeed.totalShares) c.totalShares = cSeed.totalShares;
     }
   }
 }

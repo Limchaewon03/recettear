@@ -363,9 +363,9 @@ export function calcDynamicBrandAdCost(baseCost: number, brand: number): number 
   return Math.round((baseCost * (1 + extra)) / 10_000_000) * 10_000_000;
 }
 
-/** 고품질·고브랜드 유지비 (품질 50 초과 · 브랜드 30 초과 구간부터 월 유지비 누진 발생) */
+/** 고품질·고브랜드 유지비 (공장이 가동 중인 업종에만 적용, 품질 50 초과 · 브랜드 30 초과 구간 누진) */
 export function calcQualityBrandMaint(biz: BusinessUnitState): number {
-  if (biz.factories <= 0 && biz.stores <= 0) return 0;
+  if (biz.factories <= 0) return 0;
   const scale = Math.max(1, biz.factories * 0.45);
   const qCost = Math.max(0, biz.quality - 50) * 400_000;
   const bCost = Math.max(0, biz.brand - 30) * 350_000;
@@ -428,10 +428,11 @@ export function estimateBusinessMonth(
   const unitCost = getUnitMaterialCost(state, biz, industry);
   const estRevenue = estSales * biz.sellingPrice;
   const estCogs = estSales * unitCost;
-  const isPrimary = !biz.secondary;
+  const overheadOwner = state.businesses.find((b) => b.factories > 0) ?? state.businesses.find((b) => !b.secondary) ?? biz;
+  const bearsShared = overheadOwner === biz;
   const maintCost = Math.round(
     (biz.factories * industry.factoryMonthlyMaint +
-      (isPrimary ? biz.stores * industry.storeMonthlyMaint + biz.rdLabs * industry.rdMonthlyMaint : 0)) *
+      (bearsShared ? biz.stores * industry.storeMonthlyMaint + biz.rdLabs * industry.rdMonthlyMaint : 0)) *
       opexMul *
       ceoEff.opexMul
   );
@@ -441,8 +442,8 @@ export function estimateBusinessMonth(
       opexMul *
       ceoEff.opexMul
   );
-  const rdSpend = isPrimary && biz.rdLabs > 0 ? biz.rdBudgetMonthly : 0;
-  const mktSpend = isPrimary && biz.stores > 0 ? biz.marketingBudgetMonthly : 0;
+  const rdSpend = bearsShared && biz.rdLabs > 0 ? biz.rdBudgetMonthly : 0;
+  const mktSpend = bearsShared && biz.stores > 0 ? biz.marketingBudgetMonthly : 0;
   const qcBrandMaint = calcQualityBrandMaint(biz);
   const vipMaint = biz.vipLockIn ? 50_000_000 : 0;
   const estProfit = estRevenue - estCogs - (maintCost + payroll + rdSpend + mktSpend + qcBrandMaint + vipMaint);
@@ -586,10 +587,12 @@ export function simulateBusinessMonth(
   if (biz.productStock > 0) {
     biz.productStock = Math.floor(biz.productStock * 0.97); // 월 3% 감가/폐기
   }
-  // 공용 시설(매장·연구소)·인건비·마케팅은 본 사업부에서만 한 번 계산
+  // 공용 시설(매장·연구소)·마케팅·R&D 예산은 실제 공장이 가동 중인 대표 사업부에서만 한 번 계산
+  const overheadOwner = state.businesses.find((b) => b.factories > 0) ?? state.businesses.find((b) => !b.secondary) ?? biz;
+  const bearsShared = overheadOwner === biz;
   const maintCost = Math.round(
     (biz.factories * industry.factoryMonthlyMaint +
-      (isPrimary ? biz.stores * industry.storeMonthlyMaint + biz.rdLabs * industry.rdMonthlyMaint : 0)) *
+      (bearsShared ? biz.stores * industry.storeMonthlyMaint + biz.rdLabs * industry.rdMonthlyMaint : 0)) *
       opexMul *
       ceoEff.opexMul
   );
@@ -599,8 +602,8 @@ export function simulateBusinessMonth(
       opexMul *
       ceoEff.opexMul
   );
-  const rdSpend = isPrimary && biz.rdLabs > 0 ? biz.rdBudgetMonthly : 0;
-  const mktSpend = isPrimary && biz.stores > 0 ? biz.marketingBudgetMonthly : 0;
+  const rdSpend = bearsShared && biz.rdLabs > 0 ? biz.rdBudgetMonthly : 0;
+  const mktSpend = bearsShared && biz.stores > 0 ? biz.marketingBudgetMonthly : 0;
   const qcBrandMaint = calcQualityBrandMaint(biz);
   const vipMaint = biz.vipLockIn ? 50_000_000 : 0;
   const opex = maintCost + payroll + rdSpend + mktSpend + storageCost + qcBrandMaint + vipMaint;

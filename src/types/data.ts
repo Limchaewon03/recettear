@@ -326,6 +326,8 @@ export interface CompetitorSeedData {
   stockId: string;
   logo?: string;
   bankruptImage?: string;
+  tier?: 'large' | 'mid';
+  totalShares?: number;
 }
 
 export interface TextsData {

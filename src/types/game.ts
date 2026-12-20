@@ -119,6 +119,7 @@ export interface PlayerIPOState {
   friendlySharePct: number; // 우호 지분 (%)
   hostileSharePct: number; // 적대 지분 (%)
   stockId: string;
+  totalShares?: number; // 합병 신주 발행 등으로 변동되는 총 발행주식수
 }
 
 export interface ActiveModalEvent {
@@ -153,6 +154,9 @@ export interface CompetitorState {
   marketShare: number;
   stockId: string;
   logo?: string;
+  tier?: 'large' | 'mid'; // 대기업 vs 중소기업 규모 구분
+  totalShares?: number; // 종목별 총 발행주식수 (대기업 45~60만주, 중소기업 15~20만주)
+  pressureCount?: number; // 경영 간섭 누적 횟수 (파산 유도 선행 조건)
   isStartup?: boolean; // 독점 시 등장하는 신생 도전자 기업 여부
   lastAction: string;
   acquiredByPlayer?: boolean;

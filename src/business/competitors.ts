@@ -4,10 +4,17 @@ import { addLog, formatKRW } from '../core/finance';
 import { calcProductScore } from './operations';
 
 export const BIG_CORP_MA_COST = 50_000_000_000; // 500억 원
-export const DEFAULT_COMPETITOR_SHARES = 100_000;
+export const DEFAULT_COMPETITOR_SHARES = 150_000;
+
+export function getCompetitorTotalShares(comp: CompetitorState, balance?: BalanceData): number {
+  if (comp.totalShares && comp.totalShares > 0) return comp.totalShares;
+  if (comp.tier === 'large') return 500_000;
+  if (comp.isStartup) return 300_000;
+  return balance?.competitorTotalShares ?? DEFAULT_COMPETITOR_SHARES;
+}
 
 export function getCompetitorStakePct(state: GameState, comp: CompetitorState, balance?: BalanceData): number {
-  const totalShares = balance?.competitorTotalShares ?? DEFAULT_COMPETITOR_SHARES;
+  const totalShares = getCompetitorTotalShares(comp, balance);
   const holding = state.holdings.find((h) => h.stockId === comp.stockId);
   if (!holding || totalShares <= 0) return 0;
   return Math.min(100, Number(((holding.shares / totalShares) * 100).toFixed(1)));
@@ -27,7 +34,7 @@ export function acquireCompetitor(
   }
   comp.acquiredByPlayer = true;
   comp.lastAction = '자회사 편입 완료 (매월 순이익 40% 배당 · 가격/품질 통제)';
-  const cashBonus = Math.max(0, Math.round(comp.cash * 0.5));
+  const cashBonus = Math.max(0, Math.round(comp.cash * 0.15));
   comp.cash = Math.max(0, comp.cash - cashBonus);
   state.corpCash += cashBonus;
   const biz = state.businesses.find((b) => b.industryId === comp.industryId);
@@ -59,9 +66,10 @@ export function pressureCompetitor(
   }
 
   comp.lastPressureMonth = state.month;
+  comp.pressureCount = (comp.pressureCount ?? 0) + 1;
   comp.quality = Math.max(20, Number((comp.quality - 5).toFixed(1)));
   comp.brand = Math.max(10, Number((comp.brand - 5).toFixed(1)));
-  const specialDiv = Math.max(0, Math.round(comp.cash * 0.18));
+  const specialDiv = Math.max(0, Math.round(comp.cash * 0.08));
   comp.cash = Math.max(0, comp.cash - specialDiv);
   state.corpCash += specialDiv;
   comp.lastAction = '✂️ 주요 주주 압박으로 R&D·마케팅 삭감 및 특별배당 지급';
@@ -89,14 +97,25 @@ export function bankruptCompetitor(
   if (comp.isStartup) {
     return {
       ok: false,
-      msg: `🛡️ 신생 스타트업 '${comp.name}'은(는) 벤처캐피탈(VC)의 자금 지원으로 파산 유도가 통하지 않습니다! 지분 75%를 매집해 완전 흡수합병하세요.`,
+      msg: `🛡️ 신생 스타트업 '${comp.name}'은(는) 벤처캐피탈(VC)의 자금 지원으로 파산 유도가 통하지 않습니다! 지분 85%를 매집해 완전 흡수합병하세요.`,
     };
   }
   if (comp.bankrupt) return { ok: false, msg: '이미 파산 상태입니다. 완전 흡수합병을 진행하세요!' };
+  if (state.month < 24) {
+    return { ok: false, msg: `⏳ 창업 2년차(24개월) 이후부터 적대적 파산 유도가 가능합니다. (현재 ${state.month}개월차)` };
+  }
+  const reqPressures = comp.tier === 'large' ? 2 : 1;
+  const curPressures = comp.pressureCount ?? 0;
+  if (curPressures < reqPressures) {
+    return {
+      ok: false,
+      msg: `✂️ 먼저 '경영 간섭'으로 ${comp.name}을(를) 약화시켜야 파산 유도할 수 있습니다! (${curPressures}/${reqPressures}회 완료)`,
+    };
+  }
   const stake = getCompetitorStakePct(state, comp, balance);
   if (stake < 51) return { ok: false, msg: `파산 유도는 지분 51% 이상이 필요합니다. (현재 ${stake}%)` };
 
-  const raidCash = Math.max(0, Math.round(comp.cash * 0.7));
+  const raidCash = Math.max(0, Math.round(comp.cash * 0.25));
   comp.cash = Math.max(0, comp.cash - raidCash);
   state.corpCash += raidCash;
   comp.bankrupt = true;
@@ -127,13 +146,57 @@ export function mergeCompetitor(
   if (!comp) return { ok: false, msg: '경쟁사를 찾을 수 없습니다.' };
   if (comp.mergedByPlayer) return { ok: false, msg: '이미 완전 흡수합병된 기업입니다.' };
   const stake = getCompetitorStakePct(state, comp, balance);
-  if (stake < 75 && !comp.bankrupt) {
-    return { ok: false, msg: `완전 흡수합병은 지분 75% 이상이거나 파산 상태여야 합니다. (현재 ${stake}%)` };
+  if (stake < 85 && !comp.bankrupt) {
+    return { ok: false, msg: `완전 흡수합병은 지분 85% 이상이거나 파산 상태여야 합니다. (현재 ${stake}%)` };
   }
 
-  const remainCash = Math.max(0, comp.cash);
+  const totalCompShares = getCompetitorTotalShares(comp, balance);
+  const myCompShares = state.holdings.find((h) => h.stockId === comp.stockId)?.shares ?? 0;
+  const outsideShares = Math.max(0, totalCompShares - myCompShares);
+  const compStock = state.stocks.find((s) => s.id === comp.stockId);
+  const compPrice = Math.max(1500, compStock?.price ?? 50000);
+
+  let absorbedCash = Math.max(0, comp.cash);
+  let dilutionNote = '';
+
+  if (comp.bankrupt && stake < 85) {
+    // 파산 기업 청산 인수: 채권단 정산 후 잔여 현금 50% 흡수
+    absorbedCash = Math.round(absorbedCash * 0.5);
+    dilutionNote = ' (파산 청산 인수)';
+  } else if (outsideShares === 0) {
+    // 100% 지분 완전 보유: 신주 발행(지분 희석) 없이 보유 현금 100% 흡수!
+    dilutionNote = ' (100% 보유 · 지분 희석 0% · 현금 100% 흡수)';
+  } else if (state.ipo.isListed) {
+    // IPO 상장 상태: 주식교환형 흡수합병 공식 적용
+    // 합병비율 = 경쟁사 주가 ÷ 우리 회사 주가
+    // 합병 후 최종 지분율(%) = (내 기존 주식 수 ÷ 합병 후 전체 발행주식 총수) × 100
+    const myStock = state.stocks.find((s) => s.id === state.ipo.stockId);
+    const myPrice = Math.max(1000, myStock?.price ?? 10000);
+    const mergerRatio = compPrice / myPrice;
+    const newSharesIssued = Math.round(outsideShares * mergerRatio);
+    const prevTotal = state.ipo.totalShares ?? balance?.ipoTotalShares ?? 1_000_000;
+    const prevFriendlyPct = state.ipo.friendlySharePct;
+    const prevFriendlyShares = Math.round(prevTotal * (prevFriendlyPct / 100));
+    const prevHostileShares = Math.round(prevTotal * (state.ipo.hostileSharePct / 100));
+    const nextTotal = Math.max(1, prevTotal + newSharesIssued);
+    const nextFriendlyPct = Number(((prevFriendlyShares / nextTotal) * 100).toFixed(1));
+    const nextHostilePct = Math.min(
+      Number((100 - nextFriendlyPct).toFixed(1)),
+      Number((((prevHostileShares + newSharesIssued) / nextTotal) * 100).toFixed(1))
+    );
+    state.ipo.totalShares = nextTotal;
+    state.ipo.friendlySharePct = nextFriendlyPct;
+    state.ipo.hostileSharePct = nextHostilePct;
+    dilutionNote = ` · 합병비율 1:${mergerRatio.toFixed(2)}, 신주 ${newSharesIssued.toLocaleString()}주 발행 (우호지분 ${prevFriendlyPct}% → ${nextFriendlyPct}%)`;
+  } else {
+    // 비상장(IPO 전) 상태에서 85~99% 합병: 외부 소수주주 현금 교부(스퀴즈아웃) 정산 후 잔여 현금 흡수
+    const squeezeOutCost = Math.round(outsideShares * compPrice);
+    absorbedCash = Math.max(0, absorbedCash - squeezeOutCost);
+    dilutionNote = ` · 소수주주(${(100 - stake).toFixed(1)}%) 현금정산 ${formatKRW(squeezeOutCost)} 차감 후 순현금 흡수`;
+  }
+
   comp.cash = 0;
-  state.corpCash += remainCash;
+  state.corpCash += absorbedCash;
   comp.mergedByPlayer = true;
   comp.acquiredByPlayer = true;
   comp.bankrupt = false;
@@ -147,13 +210,13 @@ export function mergeCompetitor(
     biz.brand = Math.min(bCap, Number((biz.brand + 8).toFixed(1)));
   }
 
-  // 보유 주식 상장폐지 정산 (보유분 장부가 회수하지 않고 자산 통합 처리 — 보유목록에서 정리)
+  // 보유 주식 상장폐지 정산
   state.holdings = state.holdings.filter((h) => h.stockId !== comp.stockId);
   state.player.reputation = Math.min(100, state.player.reputation + 8);
   state.player.stress = Math.max(0, state.player.stress - 18);
   state.player.mood = Math.min(100, state.player.mood + 12);
 
-  const msg = `🏆 [완전 흡수합병!] ${comp.name}이(가) 시장에서 완전히 퇴출되고 점유율·기술력(품질+8·브랜드+8)·잔여현금(${formatKRW(remainCash)})을 흡수했습니다! (스트레스 -18)`;
+  const msg = `🏆 [완전 흡수합병!] ${comp.name} 시장 퇴출 · 품질+8 · 브랜드+8 · 현금 +${formatKRW(absorbedCash)}${dilutionNote}`;
   addLog(state, msg, 'good');
   return { ok: true, msg };
 }
@@ -286,13 +349,17 @@ export function simulateCompetitorsMonth(state: GameState, compAggroMul = 1.0, _
     });
   }
 
-  // 업종 독점 감지: 기존 경쟁사가 모두 퇴출(완전 합병·파산·자회사)되어 12개월 이상 독점 시 신생 도전자 기업(업종당 최대 2곳) 순차 출범!
+  // 경쟁사 퇴출 감지: 한 업종에서 경쟁사 1곳이라도 합병·파산·자회사화되어 활성 경쟁사가 2곳 미만이면
+  // 12개월 유예 후 빈자리를 채우러 신생 스타트업(업종당 최대 2곳) 순차 출범!
   if (!state.monopolyMonths) state.monopolyMonths = {};
   for (const indId of ['electronics', 'food', 'apparel']) {
     const indComps = state.competitors.filter((c) => c.industryId === indId);
     const activeComps = indComps.filter((c) => !c.mergedByPlayer && !c.bankrupt && !c.acquiredByPlayer);
     const hasDefeatedSome = indComps.some((c) => c.mergedByPlayer || c.bankrupt || c.acquiredByPlayer);
-    if (activeComps.length === 0 && hasDefeatedSome) {
+    const hasRemainingStartup = STARTUP_COMPETITOR_POOL.some(
+      (tpl) => tpl.industryId === indId && !indComps.some((c) => c.id === tpl.id)
+    );
+    if (activeComps.length < 2 && hasDefeatedSome && hasRemainingStartup) {
       state.monopolyMonths[indId] = (state.monopolyMonths[indId] ?? 0) + 1;
       if (state.monopolyMonths[indId] >= 12 && Math.random() < 0.20) {
         const spawned = spawnStartupForIndustry(state, indId);
@@ -428,10 +495,12 @@ export function spawnStartupForIndustry(state: GameState, industryId: string): C
     price: startPrice,
     quality: startQual,
     brand: startBrand,
-    cash: 5_000_000_000,
+    cash: 12_000_000_000,
     marketShare: 22,
     stockId: tpl.stockId,
     logo: tpl.logo,
+    tier: 'mid',
+    totalShares: 300_000,
     isStartup: true,
     lastAction: `🆕 ${tpl.tagline}`,
   };

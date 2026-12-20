@@ -1,6 +1,7 @@
 import { BalanceData } from '../types/data';
 import { GameState } from '../types/game';
 import { formatKRW } from '../core/finance';
+import { getCompetitorTotalShares } from '../business/competitors';
 
 export function buyStock(
   state: GameState,
@@ -13,13 +14,13 @@ export function buyStock(
   if (!stock) return { ok: false, msg: '종목을 찾을 수 없습니다.' };
 
   const existing = state.holdings.find((h) => h.stockId === stockId);
-  const isCompStock = (state.competitors ?? []).some((c) => c.stockId === stockId);
+  const linkedComp = (state.competitors ?? []).find((c) => c.stockId === stockId);
   const maxShares =
     stockId === state.ipo.stockId
       ? balance.ipoTotalShares ?? 1_000_000
-      : isCompStock
-      ? balance.competitorTotalShares ?? 100_000
-      : 500_000;
+      : linkedComp
+      ? getCompetitorTotalShares(linkedComp, balance)
+      : 2_000_000;
   const curShares = existing?.shares ?? 0;
   if (curShares + shares > maxShares) {
     return {

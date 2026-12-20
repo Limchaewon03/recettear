@@ -105,8 +105,8 @@
     }
   },
   "difficultyPresets": {
-    "easy": { "label": "쉬움", "startCash": 15000000000, "eventFreqMul": 0.65, "damageMul": 0.6, "stockVolMul": 0.72, "stressMul": 0.55, "opexMul": 0.78, "compAggroMul": 0.65, "baseInterestRate": 0.045 },
-    "normal": { "label": "보통 (기본)", "startCash": 10000000000, "eventFreqMul": 0.9, "damageMul": 0.85, "stockVolMul": 1.18, "stressMul": 0.8, "opexMul": 1.06, "compAggroMul": 1.0, "baseInterestRate": 0.05 },
-    "original": { "label": "원작급 (극하드)", "startCash": 7000000000, "eventFreqMul": 1.5, "damageMul": 1.45, "stockVolMul": 1.35, "stressMul": 1.25, "opexMul": 1.07, "compAggroMul": 1.45, "baseInterestRate": 0.075 }
+    "easy": { "label": "쉬움", "startCash": 15000000000, "eventFreqMul": 0.65, "damageMul": 0.6, "stockVolMul": 0.78, "stressMul": 0.55, "opexMul": 0.82, "compAggroMul": 0.65, "baseInterestRate": 0.045 },
+    "normal": { "label": "보통 (기본)", "startCash": 10000000000, "eventFreqMul": 0.9, "damageMul": 0.85, "stockVolMul": 0.92, "stressMul": 0.8, "opexMul": 0.90, "compAggroMul": 1.0, "baseInterestRate": 0.05 },
+    "original": { "label": "원작급 (극하드)", "startCash": 7000000000, "eventFreqMul": 1.5, "damageMul": 1.45, "stockVolMul": 1.28, "stressMul": 1.25, "opexMul": 1.04, "compAggroMul": 1.35, "baseInterestRate": 0.075 }
   }
 }

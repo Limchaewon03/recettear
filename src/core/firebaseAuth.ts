@@ -4,6 +4,8 @@ import {
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signOut,
   Auth,
   User,
@@ -82,6 +84,16 @@ export async function initFirebaseAuth(
     }
     configured = true;
 
+    // 리다이렉트 로그인 복귀 처리 (팝업 차단 환경 폴백용)
+    try {
+      const redir = await getRedirectResult(auth!);
+      if (redir?.user) {
+        currentUser = toUserInfo(redir.user);
+      }
+    } catch (e) {
+      console.warn('Google 리다이렉트 로그인 복귀 처리 중 경고:', e);
+    }
+
     return await new Promise<boolean>((resolve) => {
       let resolved = false;
       onAuthStateChanged(auth!, async (u) => {
@@ -102,7 +114,18 @@ export async function initFirebaseAuth(
   }
 }
 
-export async function signInWithGoogle(): Promise<{ ok: boolean; user?: AuthUserInfo; error?: string }> {
+function isInAppBrowser(): boolean {
+  const ua = navigator.userAgent || '';
+  return /KAKAOTALK|Instagram|FBAN|FBAV|NAVER|Line\/|wv\)/i.test(ua);
+}
+
+export async function signInWithGoogle(): Promise<{ ok: boolean; user?: AuthUserInfo; redirecting?: boolean; error?: string }> {
+  if (isInAppBrowser()) {
+    return {
+      ok: false,
+      error: '카카오톡·인스타 등 인앱 브라우저에서는 구글 로그인이 차단됩니다.\n우측 상단/하단 메뉴(⋮)에서 "다른 브라우저로 열기(Chrome / Safari)"로 접속해 주세요!',
+    };
+  }
   if (!configured || !auth) {
     if (savedOnUserChange) {
       await initFirebaseAuth(savedOnUserChange);
@@ -111,14 +134,29 @@ export async function signInWithGoogle(): Promise<{ ok: boolean; user?: AuthUser
   if (!configured || !auth) {
     return { ok: false, error: 'NOT_CONFIGURED' };
   }
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
   try {
-    const provider = new GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
     const cred = await signInWithPopup(auth, provider);
     currentUser = toUserInfo(cred.user);
     return { ok: true, user: currentUser ?? undefined };
   } catch (e: unknown) {
+    const code = (e as { code?: string })?.code ?? '';
     const msg = e instanceof Error ? e.message : String(e);
+    // 팝업이 차단되었거나 모바일/환경 제약으로 팝업이 안 열리면 리다이렉트 로그인으로 자동 전환
+    if (
+      code === 'auth/popup-blocked' ||
+      code === 'auth/operation-not-supported-in-this-environment' ||
+      msg.includes('popup-blocked')
+    ) {
+      try {
+        await signInWithRedirect(auth, provider);
+        return { ok: true, redirecting: true };
+      } catch (redirErr: unknown) {
+        const redirMsg = redirErr instanceof Error ? redirErr.message : String(redirErr);
+        return { ok: false, error: redirMsg };
+      }
+    }
     return { ok: false, error: msg };
   }
 }

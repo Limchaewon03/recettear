@@ -193,8 +193,11 @@ function clearSave(): void {
 async function handleGoogleLoginClick(): Promise<void> {
   if (authBusy) return;
   authBusy = true;
-  render();
+  // 팝업 차단 방지를 위해 클릭 직후 동기적으로 signInWithGoogle() 호출 (render()를 먼저 호출하지 않음)
   const res = await signInWithGoogle();
+  if (res.redirecting) {
+    return;
+  }
   authBusy = false;
   if (!res.ok) {
     if (res.error === 'NOT_CONFIGURED') {
